@@ -10,6 +10,7 @@ import {
   type MailMessage,
   mailFromEnv,
   MailConfigError,
+  pickRecipients,
   replyToProblems,
   resendProvider,
   toRaw,
@@ -136,10 +137,21 @@ test("provider choice and configuration", () => {
   assert.equal(mailFromEnv({ RESEND_API_KEY: "k", MAIL_FROM: "no-reply@example.com", CONTACT_TO: "a@example.com, b@example.com" }, m.logger).provider.name, "resend");
   const bad: NodeJS.ProcessEnv[] = [
     { RESEND_API_KEY: "k", CONTACT_TO: "a@example.com" },
-    { RESEND_API_KEY: "k", MAIL_FROM: "no-reply@example.com" },
     { RESEND_API_KEY: "k", MAIL_FROM: "no-reply@example.com", CONTACT_TO: "a@example.com", RESEND_BASE_URL: "http://example.com" },
     { CONTACT_TO: "a@example.com\r\nBcc: x@example.org" },
     { MAIL_FROM: "Bloodline <no-reply@example.com>" },
   ];
   for (const env of bad) assert.throws(() => mailFromEnv(env, m.logger), MailConfigError, JSON.stringify(env));
+  // The admin settings may supply the recipients, so a key without CONTACT_TO starts.
+  assert.deepEqual(mailFromEnv({ RESEND_API_KEY: "k", MAIL_FROM: "no-reply@example.com" }, m.logger).to, []);
+});
+
+test("recipients: settings list first, CONTACT_TO only when the list is empty", () => {
+  const env = ["env@example.com"];
+  assert.deepEqual(pickRecipients(["team@example.com", "lead@example.com"], env), ["team@example.com", "lead@example.com"]);
+  assert.deepEqual(pickRecipients(["team@example.com"], []), ["team@example.com"]);
+  assert.deepEqual(pickRecipients([], env), env);
+  assert.deepEqual(pickRecipients(null, env), env);
+  assert.deepEqual(pickRecipients(["  "], env), env);
+  assert.deepEqual(pickRecipients([], []), []);
 });

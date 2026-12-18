@@ -53,7 +53,7 @@ Site settings read from the environment:
 |-|-|
 | `corepack pnpm dev` | Site server with Vite in middleware mode on http://localhost:3000 (applies migrations first); the admin runs from its own Vite middleware at `/admin` with hot reload on port 24679 (`ADMIN_HMR_PORT`) |
 | `corepack pnpm build` | Admin app build (`artifacts/admin/dist/`), then the client build, SSR build and the bundled server in `artifacts/site/dist/`. The production server refuses to start without the admin build |
-| `corepack pnpm start` | Production server from the build (applies migrations first; `SKIP_MIGRATIONS=1` skips) |
+| `corepack pnpm start` | Production server from the build (applies migrations first; `SKIP_MIGRATIONS=1` skips; `SEED_ON_EMPTY=1` seeds once when every content table is empty). If the database has application tables but an empty migrations journal, the server starts only when the schema matches the latest migration exactly, and records the migrations as applied |
 | `corepack pnpm typecheck` | TypeScript project references, all packages |
 | `corepack pnpm db:generate --name <name>` | New SQL migration in `lib/db/migrations/` from the Drizzle schema |
 | `corepack pnpm db:migrate` | Applies pending migrations to `DATABASE_URL` |
@@ -70,13 +70,15 @@ Site settings read from the environment:
 | `corepack pnpm check:site <url> [--indexable] --self-test` | Feeds broken copies of real pages and surfaces to the same checks (29 cases, 35 with `--indexable`); each must fail with its own message |
 | `corepack pnpm check:redirects <url> [--indexable]` | Every row of the `redirects` table (plus its upper-case and no-slash forms) answers one 301 to its target and the target answers 200; normalisation, the 410 rules and a migrated upload; with `--indexable`, the `www.` and `*.replit.app` host fixes |
 | `corepack pnpm check:redirects <url> --self-test` | Plants a two-hop chain and a dead target in the table, requires exactly those to fail, then removes them (7 cases) |
-| `APP_SECRET=<server's> corepack pnpm check:contact <url>` | Contact form against a running site (38 cases): form pages and `?service=`, valid posts in both languages (one row, 303 to the thank-you page, notification sent), refused posts (422 with linked errors and kept values, bad or missing token 400, too fast 400, honeypot answered like a success with nothing stored, repeated or unknown fields 400, JSON body 415), JSON callers, the rate limit (6th post in 10 minutes 429), hostile display names, and the notification job in the check's own process with the log provider and a fake Resend server it starts (success from the returned id, 200 without an id, 500 retried on the backoff steps then `failed`). Needs the server's `APP_SECRET` and `DATABASE_URL`; deletes the rows it creates |
+| `APP_SECRET=<server's> corepack pnpm check:contact <url>` | Contact form against a running site (39 cases): form pages and `?service=`, valid posts in both languages (one row, 303 to the thank-you page, notification sent), refused posts (422 with linked errors and kept values, bad or missing token 400, too fast 400, honeypot answered like a success with nothing stored, repeated or unknown fields 400, JSON body 415), JSON callers, the rate limit (6th post in 10 minutes 429), hostile display names, and the notification job in the check's own process with the log provider and a fake Resend server it starts (success from the returned id, 200 without an id, 500 retried on the backoff steps then `failed`, and the recipient order: the admin setting Contact form recipients first, `CONTACT_TO` only when it is empty). Needs the server's `APP_SECRET` and `DATABASE_URL`; deletes the rows it creates |
 | `... check:contact <url> --resend-fake <port>` | The same plus 2 end to end cases, against a server started with `RESEND_API_KEY=<any test value> MAIL_FROM=no-reply@example.com CONTACT_TO=office@example.com RESEND_BASE_URL=http://127.0.0.1:<port>`; the check runs the fake Resend server on that port. No real mail is sent |
 | `... check:contact <url> --self-test` | Known-bad inputs and two planted providers for every judge of the check (21 cases); each must fail |
 | `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (48 cases), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates |
 | `... check:admin-api <url> --self-test` | Known-bad inputs for every judge, and three in-process copies of the real router with one guard removed each (17 cases); each must fail |
 | `APP_SECRET=<server's> corepack pnpm check:admin-ui <url> --server-log <file> [--engines chromium,webkit,firefox] [--shots <dir>] [--front https://localhost:3443]` | Admin app in real browsers against a production build (15 cases per engine, 17 in Chromium): sign in and out, Editor edits a service in both languages and publishes it, Admin-only navigation hidden and a forced Admin URL refused, invite accepted from the logged link, upload with alt text, attach and publish a case study, draft preview, redirect followed in one hop, submissions CSV, keyboard-only sign-in, edit and ordering with a visible focus ring, no console errors and no CSP violations; in Chromium also axe (WCAG 2.1 AA, no serious or critical issue) on 15 screens and screenshots at 1440 and 390 px. Same server and database rules as `check:admin-api`; deletes what it creates. WebKit needs `--front` (a TLS front made at run time; start the server with `SITE_URL=https://localhost:3443`). Browsers: see "Admin app" below |
 | `... check:admin-ui <url> --self-test [--engines ...]` | Known-bad inputs for every judge, plus planted defects in each real browser (low contrast for axe, an inline style for the CSP listener, a removed focus ring); 27 cases with all three engines, each must fail |
+| `corepack pnpm check:launch [url] [--production]` | Launch readiness, read-only, against `DATABASE_URL` and the environment it runs in: `[CONFIRM]` placeholders in published content and fixed copy (both languages), missing or note-like alt text on images published pages show, missing template images (post cover, case study hero, label logo, team photo), published records missing a required language (posts publish per language, so a post needs one published language), published records with an empty required field (the admin publish rules), legal page text, contact recipients (the settings list or, when it is empty, `CONTACT_TO`) and mail provider, `APP_SECRET`, `SITE_URL` https, default share image, draft or hidden team members and logos that published pages refer to. With a URL, `/` and `/nl/` must answer 200; with `--production` also `SITE_INDEXABLE`, robots.txt, the sitemaps and no `noindex` on any sitemap URL. Lists every issue grouped by rule and exits 1 while any remain |
+| `corepack pnpm check:launch --self-test` | A launch-ready fixture passes, and one planted defect per rule fails that rule alone (75 cases, with the current alt texts as a floor when a database is reachable) |
 | `corepack pnpm admin:create` | First Admin: prompts for email and password (the password is not shown), refuses weak passwords and refuses when an active Admin exists (`--additional` overrides). For scripts: `--email <address>` with the password on standard input |
 | `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
@@ -89,6 +91,9 @@ bash lib/content/proofs/check-copy.sh              # copy parser, mapping and bo
 bash lib/content/proofs/check-tests.sh             # unit tests and two sabotaged renderer copies, 3 cases
 bash scripts/proofs/check-extract.sh               # redirect table count and seed-data freshness, 5 cases
 bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings, redirects), deleted seed redirect re-inserted, reads (port 5436), 18 cases
+bash lib/db/proofs/check-baseline.sh                # start-up baseline: empty, migrated, pre-created matching, 11 pre-created differences (port 5440), 18 cases
+bash lib/db/proofs/check-baseline.sh --known-bad    # the same against a copy without the refusal: must fail the 11 differences
+bash scripts/proofs/check-launch.sh                 # check:launch on a seeded database (port 5441): one planted change per rule, env plants, sabotaged judges, 22 cases
 ```
 
 `scripts/proofs/check-extract.sh` needs the intake folder next to `03-build/` (it regenerates `scripts/seed-data/`); the
@@ -214,6 +219,121 @@ The admin app calls a JSON API at `/api/auth` and `/api/admin`.
 - The session cookie `__Host-bl_session` is `Secure`. Chromium and Firefox keep it on `http://localhost`; WebKit
   (Safari) drops it there, so sign-in loops back to the sign-in screen. Test Safari over https, for example through
   `check:admin-ui --front`. Replit serves https, so deployments are not affected.
+
+## Run on Replit
+
+The repository is imported into Replit from GitHub. `.replit` and `replit.md` are committed; read `replit.md` first.
+Replit facts below were read in Replit's documentation on 2026-12-18 (https://docs.replit.com/replit-app/configuration,
+https://docs.replit.com/replit-workspace/ports.md, https://docs.replit.com/help/networking-and-app-errors.md,
+https://docs.replit.com/features/data-and-storage/development-and-production.md). No step has been run on Replit yet:
+the table at the end lists what stays unverified until the spikes and how to check each one.
+
+What `.replit` sets:
+
+| Key | Value | Source |
+|-|-|-|
+| `modules` | `["nodejs-24", "postgresql-16"]` | `nodejs-24` from Replit's generated pnpm workspace (stack-decision section 2); the docs page shows only `nodejs-20` and does not list module names, so check it (S1) |
+| `run` (workspace) | `sh scripts/replit.sh dev`: install with the pinned pnpm, then the development server | docs: `run` is a string or an array |
+| `[[ports]]` | `localPort = 3000`, `externalPort = 80` | docs example; Autoscale exposes a single port, never bound to localhost |
+| `[deployment]` | `deploymentTarget = "autoscale"`, `build = "sh scripts/replit.sh build"`, `run = "sh scripts/replit.sh start"` | docs: targets `autoscale`, `vm`, `static`, `scheduled` |
+| `[deployment.database]` | `replitManagedMigrations = false` | docs: "If `false`, Publish doesn't change your Replit-managed production database's schema or copy development data to it." |
+
+`scripts/replit.sh` exports `COREPACK_DEFAULT_TO_LATEST=0` and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0` and runs
+`corepack pnpm install --frozen-lockfile --prod=false` (dev dependencies are needed to build, whatever `NODE_ENV` is)
+before `dev` and `build`; `start` runs only `corepack pnpm start`. The server reads `PORT` (Replit passes the port in
+it) and binds `0.0.0.0` (`HOST`).
+
+### Steps, in order
+
+1. **Import.** In Replit, create an app with Import from GitHub and pick `MichaelSugden/blood-line_website` (private:
+   Replit asks for access to the GitHub account). Replit reads `.replit`; check the Shell shows Node 24 with
+   `node -v`.
+2. **Database.** Open the Database tool. Every Replit app includes a development database; Replit sets
+   `DATABASE_URL` for the workspace. Do not add a `DATABASE_URL` secret yourself: the published app gets its own
+   `DATABASE_URL` for the production database from Replit.
+3. **App Storage.** Open the Object Storage tool and create a bucket. Without `REPLIT_BUCKET_ID` the client uses the
+   app's default bucket; set it only to pick another bucket. Media keys start with `dev/` in the workspace and `prod/`
+   in the published app.
+4. **Secrets** (Tools, Secrets). Set each variable below in the workspace; the published app's values are under
+   Publishing, Adjust settings, Production app secrets. Generate `APP_SECRET` with `openssl rand -hex 32` in the Shell
+   (64 hex characters; at least 32 characters are required) and use a different value from any local `.env`.
+5. **Workspace run.** Press Run: dependencies install, migrations apply to the development database, the site answers
+   on the preview. Seed the development database once with `corepack pnpm seed` in the Shell (export
+   `COREPACK_DEFAULT_TO_LATEST=0` first).
+6. **First publish.** Publish as Autoscale with a single instance: set the largest number of machines to 1 (shown as
+   "max machines" in Replit's Autoscale settings; the exact setting name is unverified, check it in the Publish pane).
+   Keep it at 1 until spike S15 passes, then allow scaling. In the production secrets set `SEED_ON_EMPTY=1`, `SITE_URL` to the
+   `https://<app>.replit.app` address Replit shows, `SITE_INDEXABLE=false`, `APP_SECRET`, `TRUST_PROXY_HOPS` and the
+   mail settings. **If the Publish flow offers to apply schema changes to the production database or to copy
+   development data, decline** (see `replit.md`). On start the server applies the migrations, finds the content tables
+   empty, seeds them once (media to App Storage under `prod/`) and logs `content seeded into the empty database`.
+   Check `/`, `/nl/` and `/api/healthz` on the published address, then remove `SEED_ON_EMPTY` and publish again.
+7. **First Admin.** Copy the production connection string from the Database tool (Production, Settings) and run, in
+   the workspace Shell, without putting the string in the shell history:
+
+   ```sh
+   export COREPACK_DEFAULT_TO_LATEST=0
+   read -rs DATABASE_URL && export DATABASE_URL     # paste the production connection string, then Enter
+   corepack pnpm admin:create --skip-migrations     # asks for email and password; schema stays with the server
+   unset DATABASE_URL
+   ```
+
+   Then sign in at `https://<app>.replit.app/admin/`, set Contact form recipients under Settings (notifications go
+   there; `CONTACT_TO` is only the fallback while that list is empty) and invite the Editors from Users.
+8. **Before cut-over.** Run `corepack pnpm check:launch https://<app>.replit.app` with the production
+   `DATABASE_URL` read as in step 7 and the production secrets exported in that shell (the environment rules read the
+   shell's environment). Work through its list with the client.
+9. **Cut-over.** Add the custom domain, set `SITE_URL=https://bloodline.agency` and `SITE_INDEXABLE=true`, publish,
+   then run `corepack pnpm check:launch https://bloodline.agency --production`; it must end `RESULT PASS`.
+
+### Secrets and settings
+
+| Variable | Production | Notes |
+|-|-|-|
+| `DATABASE_URL` | Set by Replit | Development database in the workspace, production database in the published app |
+| `DATABASE_POOL_MAX` | Optional | Connections per instance (default 10); keep instances times pool under the database's connection limit (S6) |
+| `PORT` | Set by Replit | The server's port (default 3000) |
+| `HOST` | Optional | Bind address, default `0.0.0.0` |
+| `LOG_LEVEL` | Optional | pino level, default `info` |
+| `SKIP_MIGRATIONS` | Never | Start-up migrations are the only path that changes the production schema |
+| `SEED_ON_EMPTY` | First publish only | `1` seeds once when every content table is empty; remove after the first start |
+| `APP_SECRET` | **Required** | `openssl rand -hex 32`; the server refuses to start in production without 32 characters or more |
+| `TRUST_PROXY_HOPS` | **Required value check** | Default 1; set from spike S5 (how many proxies Replit adds to `X-Forwarded-For`) |
+| `SITE_URL` | **Required** | `https://<app>.replit.app` before cut-over, `https://bloodline.agency` after; https, no trailing slash |
+| `SITE_INDEXABLE` | **Required** | `false` (or unset) until cut-over, then `true` |
+| `GTM_ID` | Optional | Google Tag Manager container; unset means no tag code |
+| `MEDIA_ENV` | Leave unset | `prod` on a deployment, `dev` elsewhere |
+| `STORAGE_BACKEND` | Leave unset | A deployment always uses App Storage; `local` is refused there |
+| `REPLIT_BUCKET_ID` | Optional | App Storage bucket; default is the app's default bucket |
+| `MEDIA_LOCAL_ROOT` | Never | Check runs on a local machine only |
+| `REPLIT_DOMAINS`, `REPLIT_DEV_DOMAIN` | Set by Replit | Added to the origins the admin API accepts writes from |
+| `RESEND_API_KEY` | **Required for mail** | Without it notifications only go to the log (`check:launch` fails) |
+| `RESEND_BASE_URL` | Never | Local test server only |
+| `MAIL_FROM` | **Required for mail** | Bare address on a domain verified with the provider, for example `no-reply@bloodline.agency` |
+| `CONTACT_TO` | Fallback | Recipient address or addresses, comma separated (register item 11). The admin setting Contact form recipients (Settings) is used first; `CONTACT_TO` only when that list is empty. `check:launch` fails when both are empty |
+
+### Unverified until the spikes
+
+Stack-decision section 10 lists spikes S1 to S9 (the S2 and S3 fallbacks are already built: one process serves the
+site, the API and the admin). S10 to S15 are added by this hand-off.
+
+| # | Unverified | How to check on Replit | If it fails |
+|-|-|-|-|
+| S1 | `nodejs-24` and `postgresql-16` module names; Corepack and the sha512 pin on Replit's Node 24 | After import, `node -v` shows v24, and `sh scripts/replit.sh build` in the Shell ends with the build line `build-server: dist/index.mjs written` | Use the module Replit offers for Node 24 (or `nodejs-22`); without Corepack, use Replit's pnpm 10 |
+| S2 | The deployment serves server rendered HTML from the single process | `curl -s https://<app>.replit.app/ \| grep -c '<h1'` is 1, and the page title and JSON-LD are in the HTML | Check the deployment logs for the run command |
+| S3 | `/admin/`, `/` and `/api/healthz` from the same process behind Replit's router | `curl -sI` each: 200; `/api/healthz` answers `{"status":"ok"}` | Check `[[ports]]` holds a single entry on 3000 |
+| S4 | Headers pass through Replit's proxy | `curl -sI https://<app>.replit.app/agency/aspen-digital/` (one 301 with `Location: .../about-us/#aspen-digital`), `curl -sI .../` (`Cache-Control`, `X-Robots-Tag: noindex, nofollow` while not indexable), the sign-in answer's `Set-Cookie: __Host-bl_session` | Adjust the header strategy before cut-over |
+| S5 | How many proxies append to `X-Forwarded-For` | Request a page, find its request line in the deployment log (`req.headers.x-forwarded-for`) and compare it with your own address; set `TRUST_PROXY_HOPS` to the count from the right | Rate limit per session and per form token only |
+| S6 | Cold start after 20 minutes idle, and connections per instance | `curl -w '%{time_starttransfer}'` on `/` after 20 idle minutes: under 3 s; Database tool Monitoring shows the connection count under load | Reserved VM deployment; lower `DATABASE_POOL_MAX` |
+| S7 | App Storage from the published app; whether the bucket is shared with the workspace | After the first publish, open an image URL from a page (`/media/prod/media/...`, 200); list the bucket in the Object Storage tool and check the `prod/` keys | Adjust the environment prefix guard (`lib/storage`) |
+| S8 | Request body limit for a 20 MB upload | Upload a 19 MB image in the admin media library | Lower the limit or upload straight to App Storage with a signed URL |
+| S9 | Outbound HTTPS to the mail provider | Send the contact form on the published app with `RESEND_API_KEY` set; the provider's log shows one accepted message to a project-owned test inbox | Use Replit's connector for the provider |
+| S10 | `replitManagedMigrations = false` is honoured, and Replit still creates the production database with it set | First publish: no schema review in the Publish pane, the server log shows `database migrations applied` with `applied: 3` and then `content seeded into the empty database` | Remove the line, decline the review in the Publish pane; the start-up baseline accepts tables made by Replit only when they match the migrations exactly |
+| S11 | The first start, including the seed on empty (about 40 s locally, longer with App Storage), fits the time Replit waits for the port | The first published start reaches `site listening` and the address answers | Publish once without `SEED_ON_EMPTY`, then run `corepack pnpm seed --target prod --skip-migrations` from the Shell with the production `DATABASE_URL` read as in step 7 and `STORAGE_BACKEND=replit` |
+| S12 | Corepack's pnpm download from the build step is still cached when the deployment runs `start` | Deployment log of a cold start: no pnpm download lines before `site listening` | Set the deployment `run` to `node --enable-source-maps artifacts/site/dist/index.mjs` with `NODE_ENV=production` (what `pnpm start` runs) |
+| S13 | The production database accepts connections from the workspace Shell | Step 7 connects | Create the first Admin from a one-off publish with a temporary start-up script |
+| S14 | Replit sets `PORT` to the `localPort` (3000) in the deployment | Deployment log line `site listening` shows the port | Set `localPort` to the logged port |
+| S15 | Advisory locks serialise two instances starting at once (migrations and the seed on empty); the local PGlite database shares one session across connections, so it cannot show this. Also the name of the Autoscale setting that caps the number of machines (step 6) | Two Shell tabs on the development database: `psql "$DATABASE_URL" -c 'select pg_advisory_lock(42), pg_sleep(30)'` in one, `psql "$DATABASE_URL" -c 'select pg_try_advisory_lock(42)'` in the other answers `f` | Keep the deployment at one machine (step 6) |
 
 ## Test accounts
 

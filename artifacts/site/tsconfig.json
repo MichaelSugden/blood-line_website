@@ -43,6 +43,9 @@
     },
     {
       "path": "../../lib/mail"
+    },
+    {
+      "path": "../../scripts"
     }
   ]
 }

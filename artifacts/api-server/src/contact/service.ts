@@ -8,7 +8,7 @@ import {
   validateContact,
 } from "@workspace/api-zod";
 import { type Database, schema } from "@workspace/db";
-import type { MailConfig, MailLogger, MailMessage } from "@workspace/mail";
+import { type MailConfig, type MailLogger, type MailMessage, pickRecipients } from "@workspace/mail";
 import { and, eq, lt, ne, sql } from "drizzle-orm";
 import { hitRateLimit } from "./rate-limit";
 import { checkToken, ipHash, issueToken, TOKEN_MIN_AGE_MS } from "./security";
@@ -116,7 +116,13 @@ export function createContactService(o: ContactServiceOptions) {
     return { kind: "redirect", id: row!.id, event: "stored" };
   }
 
-  async function buildMessage(row: typeof cs.$inferSelect): Promise<MailMessage> {
+  // Settings recipients (edited in the admin) win; CONTACT_TO is the fallback when the list is empty.
+  async function recipients(): Promise<string[]> {
+    const [s] = await o.db.select({ to: schema.siteSettings.contactRecipients }).from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
+    return pickRecipients(s?.to, o.mail.to);
+  }
+
+  async function buildMessage(row: typeof cs.$inferSelect, to?: string[]): Promise<MailMessage> {
     const label = await o.topicLabel(row.topic);
     const domain = o.mail.from.address.split("@")[1];
     const text = [
@@ -136,7 +142,7 @@ export function createContactService(o: ContactServiceOptions) {
     ].join("\n");
     return {
       from: o.mail.from,
-      to: o.mail.to,
+      to: to ?? (await recipients()),
       replyTo: { name: row.name, address: row.email },
       subject: `Website enquiry | ${label} | ${row.locale.toUpperCase()}`,
       text,
@@ -155,7 +161,8 @@ export function createContactService(o: ContactServiceOptions) {
     if (!row) return "skipped";
     let code: string | null = null;
     try {
-      const result = o.mail.to.length || o.mail.provider.name === "log" ? await o.mail.provider.send(await buildMessage(row)) : { ok: false as const, code: "no-recipient" };
+      const to = await recipients();
+      const result = to.length || o.mail.provider.name === "log" ? await o.mail.provider.send(await buildMessage(row, to)) : { ok: false as const, code: "no-recipient" };
       if (!result.ok) code = result.code;
     } catch (error) {
       code = (error as Error).name === "UnsafeAddressError" ? "unsafe-address" : "error";

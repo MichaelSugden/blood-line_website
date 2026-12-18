@@ -34,3 +34,14 @@ export async function closeDb(): Promise<void> {
   pool = undefined;
   db = undefined;
 }
+
+// One connection without the pool's query timeout, for start-up work that may wait on a lock held by another instance.
+export async function withDedicatedDb<T>(fn: (db: Database) => Promise<T>, connectionString = databaseUrl()): Promise<T> {
+  const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000 });
+  await client.connect();
+  try {
+    return await fn(drizzle(client, { schema }));
+  } finally {
+    await client.end();
+  }
+}

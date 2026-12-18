@@ -7,8 +7,9 @@ import type { ContactFormState } from "@workspace/api-zod";
 import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, loadSession, proxyHops, readCookie, SESSION_COOKIE } from "@workspace/api-server";
 import compression from "compression";
 import { fixedCopy, loadServices, needsHostFix, redirectDecision, siteUrls } from "@workspace/content";
-import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema } from "@workspace/db";
+import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema, withDedicatedDb } from "@workspace/db";
 import { mailFromEnv } from "@workspace/mail";
+import { seedOnEmpty } from "@workspace/scripts/seed";
 import { createStorage, StorageGuardError } from "@workspace/storage";
 import { FIXED_PATHS, LOCALES, type Locale } from "@workspace/i18n";
 import { eq, isNotNull, sql } from "drizzle-orm";
@@ -30,6 +31,8 @@ const clientDir = path.join(siteRoot, "dist/client");
 const adminRoot = path.dirname(createRequire(import.meta.url).resolve("@workspace/admin/package.json"));
 const ADMIN_HMR_PORT = Number(process.env.ADMIN_HMR_PORT ?? 24679);
 const port = Number(process.env.PORT ?? 3000);
+// All interfaces by default: Replit forwards to the port only when it is not bound to localhost.
+const host = process.env.HOST?.trim() || "0.0.0.0";
 // Cookies, credentials and client addresses never reach the log.
 const logger = pino({
   level: process.env.LOG_LEVEL ?? "info",
@@ -93,13 +96,20 @@ async function main() {
   if (mail.provider.name === "log") logger[isProd ? "warn" : "info"]({ provider: "log" }, "contact notifications are written to the log, not sent");
 
   if (process.env.SKIP_MIGRATIONS !== "1") {
-    await runMigrations();
-    logger.info("database migrations applied");
+    const m = await runMigrations();
+    logger.info(m, m.action === "baselined" ? "existing schema matches the migrations: recorded them as applied" : "database migrations applied");
   }
 
   const env = siteEnv();
   const db = getDb();
   const storage = createStorage();
+
+  // First content in a new database (SEED_ON_EMPTY=1): seeds only while every content table is empty.
+  if (process.env.SEED_ON_EMPTY === "1") {
+    const r = await withDedicatedDb((seedDb) => seedOnEmpty(seedDb, storage));
+    if (r.seeded) logger.info({ changes: r.report.sync.changes, media: r.report.media.length, seconds: r.seconds, storage: storage.backend }, "content seeded into the empty database");
+    else logger.info({ filledTables: r.filledTables, totalTables: r.totalTables }, "content present: seed on empty skipped");
+  }
 
   const contact = createContactService({
     db,
@@ -399,7 +409,7 @@ async function main() {
     if (!res.headersSent) res.status(500).type("text/plain").send("Internal server error");
   });
 
-  const server = app.listen(port, () => logger.info({ port, mode: isProd ? "production" : "development" }, "site listening"));
+  const server = app.listen(port, host, () => logger.info({ host, port, mode: isProd ? "production" : "development" }, "site listening"));
 
   const shutdown = () => {
     logger.info("shutting down");

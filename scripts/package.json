@@ -2,6 +2,10 @@
   "name": "@workspace/scripts",
   "private": true,
   "type": "module",
+  "exports": {
+    "./seed": "./src/seed/run.ts",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "seed": "tsx src/seed.ts",
     "extract": "tsx src/extract-intake.ts",
@@ -11,7 +15,8 @@
     "check:contact": "tsx src/check-contact.ts",
     "admin:create": "tsx src/admin-create.ts",
     "check:admin-api": "tsx src/check-admin-api.ts",
-    "check:admin-ui": "tsx src/check-admin-ui.ts"
+    "check:admin-ui": "tsx src/check-admin-ui.ts",
+    "check:launch": "tsx src/check-launch.ts"
   },
   "dependencies": {
     "@workspace/api-server": "workspace:*",

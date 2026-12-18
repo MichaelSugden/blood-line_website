@@ -6,10 +6,10 @@ import { schema } from "@workspace/db";
 import type { Storage } from "@workspace/storage";
 import { and, eq } from "drizzle-orm";
 import { type MediaAlt, type MediaResult, type MediaSeed, seedMedia } from "./media";
+import { seedDataDir } from "./paths";
 import { type Db, editedInAdmin, Sync } from "./sync";
 
-const SEED_DATA = path.join(import.meta.dirname, "..", "..", "seed-data");
-export const seedData = <T>(name: string): T => JSON.parse(readFileSync(path.join(SEED_DATA, name), "utf8")) as T;
+export const seedData = <T>(name: string): T => JSON.parse(readFileSync(path.join(seedDataDir(), name), "utf8")) as T;
 
 type LabelSeed = { key: string; sortOrder: number; websiteUrl: string; logoFile: string; countries: string[] };
 type LocationSeed = { city: string; displayName: string; countryCode: string; region: "europe" | "africa"; sortOrder: number };

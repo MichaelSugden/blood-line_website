@@ -472,7 +472,28 @@ async function runCases(base: string, secret: string, fake: Fake | null): Promis
   return out;
 }
 
+// The job cases set the admin recipients list themselves and put the stored value back afterwards.
 async function jobCases(secret: string, runId: string, add: (name: string, fail: string[]) => void) {
+  const pool = getPool();
+  const stored = await pool.query("select contact_recipients from site_settings where id = 1");
+  if (stored.rowCount !== 1) {
+    add("precondition: a site settings row exists", ["no site settings row"]);
+    return;
+  }
+  try {
+    await setRecipients([]);
+    await jobCasesWith(secret, runId, add);
+  } finally {
+    await setRecipients(stored.rows[0].contact_recipients as string[]);
+  }
+}
+
+async function setRecipients(list: string[]) {
+  const r = await getPool().query("update site_settings set contact_recipients = $1::jsonb where id = 1", [JSON.stringify(list)]);
+  if (r.rowCount !== 1) throw new Error("site settings row not updated");
+}
+
+async function jobCasesWith(secret: string, runId: string, add: (name: string, fail: string[]) => void) {
   const pool = getPool();
   // The sweep reads every due row: refuse to run when rows outside this check are due, so none of them is sent here.
   const foreign = await pool.query("select count(*)::int as n from contact_submissions where email_status in ('pending','failed') and email_attempts < 5 and email not like $1", [`check-${runId}-%`]);
@@ -562,6 +583,33 @@ async function jobCases(secret: string, runId: string, add: (name: string, fail:
       const logText = log.lines.join("\n");
       if (logText.includes(marker) || logText.includes(key)) fail.push("the log holds the reply body or the key");
       add("fake Resend 500: retried on the backoff steps (2, 10, 30, 120 min), then failed after 5 attempts with resend-500; no body or key stored or logged", fail);
+    }
+
+    // Recipient order: the admin settings list first, CONTACT_TO (office@) only when the list is empty (first fake case).
+    // Runs after the sweep cases, so its pending row is never swept here.
+    {
+      fake.mode.status = 200;
+      fake.mode.body = "";
+      const team = ["team@example.com", "lead@example.com"];
+      const sentTo = async (svcUsed: ContactService) => {
+        const id = await insertJobRow(mail(), "Order Visitor");
+        const before = fake.seen.length;
+        const result = await svcUsed.deliver(id);
+        const req = fake.seen[before];
+        return { id, result, to: req ? (JSON.parse(req.body) as { to?: string[] }).to : undefined, requests: fake.seen.length - before };
+      };
+      const fail: string[] = [];
+      await setRecipients(team);
+      const a = await sentTo(svc);
+      if (a.result !== "sent" || JSON.stringify(a.to) !== JSON.stringify(team)) fail.push(`settings and CONTACT_TO both set: ${a.result}, to ${JSON.stringify(a.to)}`);
+      const noEnvTo = service(secret, mailFromEnv({ ...env, CONTACT_TO: "" }, log.logger), log.logger);
+      const b = await sentTo(noEnvTo);
+      if (b.result !== "sent" || JSON.stringify(b.to) !== JSON.stringify(team)) fail.push(`settings set, CONTACT_TO empty: ${b.result}, to ${JSON.stringify(b.to)}`);
+      await setRecipients([]);
+      const c = await sentTo(noEnvTo);
+      fail.push(...judgeMail(await rowById(c.id), { status: "pending", attempts: 1, code: "no-recipient" }, [key]));
+      if (c.requests !== 0) fail.push(`both empty: ${c.requests} requests to the fake server`);
+      add("recipients: the settings list wins over CONTACT_TO and works without it; both empty sends nothing (no-recipient)", fail);
     }
   } finally {
     await fake.stop();
@@ -686,7 +734,7 @@ async function main(): Promise<number> {
     return 2;
   }
   const cases = await run(base, secret, fakePort);
-  const DECLARED = 38 + (fakePort ? 2 : 0);
+  const DECLARED = 39 + (fakePort ? 2 : 0);
   const failed = cases.filter((c) => c.fail.length).length;
   if (cases.length !== DECLARED) {
     console.log(`RESULT FAIL | ${cases.length} cases ran, declared ${DECLARED}`);

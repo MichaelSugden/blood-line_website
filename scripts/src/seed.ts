@@ -1,38 +1,14 @@
 // Content seed (batch B2). Reads only scripts/seed-data/ and docs/copy/<locale>/, so it runs without the intake folder.
 // Usage: pnpm seed [--target dev|prod] [--expect-no-changes] [--skip-migrations]. Seeds English and Dutch together.
-import path from "node:path";
-import { copyContent, loadCopyDir } from "@workspace/content/copy";
-import { closeDb, findRepoRoot, getDb, getPool, loadRootEnv, runMigrations } from "@workspace/db";
+import { closeDb, getDb, getPool, loadRootEnv, runMigrations } from "@workspace/db";
 import { createStorage, type MediaEnv } from "@workspace/storage";
 import { seedContent } from "./seed/content";
+import { FLOORS, loadCopies } from "./seed/run";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : undefined;
 }
-
-// Seeded locales, English first (lib/i18n LOCALES).
-const LOCALES = ["en", "nl"] as const;
-
-// Row floors after a seed (data-model.md section 8, plus the B2 tables).
-const FLOORS: Record<string, number> = {
-  labels: 5,
-  locations: 7,
-  services: 6,
-  case_studies: 7,
-  team_members: 43,
-  client_logos: 19,
-  posts: 3,
-  media: 35,
-  redirects: 64,
-  fixed_page_translations: 22,
-  service_translations: 12,
-  case_study_translations: 14,
-  label_translations: 10,
-  location_translations: 14,
-  post_translations: 4,
-  site_settings: 1,
-};
 
 async function main(): Promise<number> {
   loadRootEnv();
@@ -42,11 +18,7 @@ async function main(): Promise<number> {
 
   if (!process.argv.includes("--skip-migrations")) await runMigrations();
   // English first: records are matched on English keys, and every other locale adds its translation rows.
-  const copies = LOCALES.map((locale) => {
-    const set = loadCopyDir(path.join(findRepoRoot() ?? ".", "docs/copy", locale), locale);
-    console.log(`copy | ${set.lineCount} shipping lines parsed from docs/copy/${locale}`);
-    return copyContent(set);
-  });
+  const copies = loadCopies(console.log);
   const storage = createStorage(target);
   console.log(`storage | ${storage.backend} back end, prefix ${storage.env}/`);
 

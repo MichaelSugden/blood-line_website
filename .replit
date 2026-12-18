@@ -1,0 +1,19 @@
+# Replit configuration for this repository (imported from GitHub). Read replit.md before the first publish.
+# Format: https://docs.replit.com/replit-app/configuration (read 2026-12-18).
+modules = ["nodejs-24", "postgresql-16"]
+
+# Workspace: development server (migrations applied first) against the development database.
+run = "sh scripts/replit.sh dev"
+
+[[ports]]
+localPort = 3000
+externalPort = 80
+
+[deployment]
+deploymentTarget = "autoscale"
+build = "sh scripts/replit.sh build"
+run = "sh scripts/replit.sh start"
+
+# Schema changes reach production only through the migrations the server applies at start-up.
+[deployment.database]
+replitManagedMigrations = false

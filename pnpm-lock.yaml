@@ -322,6 +322,9 @@ importers:
       '@workspace/mail':
         specifier: workspace:*
         version: link:../../lib/mail
+      '@workspace/scripts':
+        specifier: workspace:*
+        version: link:../../scripts
       '@workspace/storage':
         specifier: workspace:*
         version: link:../../lib/storage

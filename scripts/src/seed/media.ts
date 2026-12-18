@@ -5,6 +5,7 @@ import { schema } from "@workspace/db";
 import { processImage, sha256 } from "@workspace/images";
 import { mediaKey, type Storage } from "@workspace/storage";
 import { and, eq } from "drizzle-orm";
+import { assetsDir } from "./paths";
 import { type Db, editedInAdmin, type Sync } from "./sync";
 
 export type MediaSeed = {
@@ -18,8 +19,6 @@ export type MediaSeed = {
 export type MediaAlt = { decorative: true } | { decorative: false; alt: Record<string, string>; caption?: Record<string, string | null> };
 
 export type MediaResult = { id: string; file: string; bytes: number; stored: number; restored: number };
-
-const assetsDir = (folder: string) => path.join(import.meta.dirname, "..", "..", "..", "assets", folder);
 
 // Imports one file: matched on the SHA-256 of its bytes, variants generated only when the row or a file is missing.
 export async function seedMedia(sync: Sync, db: Db, storage: Storage, m: MediaSeed, alt: MediaAlt, locales: string[]): Promise<MediaResult> {

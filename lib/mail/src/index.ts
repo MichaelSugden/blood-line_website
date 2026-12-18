@@ -29,6 +29,12 @@ function apiBase(raw: string | undefined): string {
   return u.toString().replace(/\/$/, "");
 }
 
+// Recipients for a notification: the admin settings list first, CONTACT_TO only when that list is empty.
+export function pickRecipients(settings: readonly string[] | null | undefined, fallback: readonly string[]): string[] {
+  const own = (settings ?? []).map((a) => a.trim()).filter(Boolean);
+  return own.length ? own : [...fallback];
+}
+
 // Provider from the environment (ruling R4): resend only when RESEND_API_KEY is set, otherwise the log provider.
 export function mailFromEnv(env: NodeJS.ProcessEnv, logger: MailLogger, opts: { fetch?: typeof fetch } = {}): MailConfig {
   const to = (env.CONTACT_TO ?? "")
@@ -41,7 +47,6 @@ export function mailFromEnv(env: NodeJS.ProcessEnv, logger: MailLogger, opts: { 
   const key = env.RESEND_API_KEY?.trim();
   if (key) {
     if (!fromAddress) throw new MailConfigError("RESEND_API_KEY is set but MAIL_FROM is not");
-    if (!to.length) throw new MailConfigError("RESEND_API_KEY is set but CONTACT_TO is not");
     const provider = resendProvider({ apiKey: key, baseUrl: apiBase(env.RESEND_BASE_URL?.trim()), fetch: opts.fetch }, logger);
     return { provider, from: { name: FROM_NAME, address: fromAddress }, to };
   }

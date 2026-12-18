@@ -18,6 +18,7 @@
     "@workspace/i18n": "workspace:*",
     "@workspace/images": "workspace:*",
     "@workspace/mail": "workspace:*",
+    "@workspace/scripts": "workspace:*",
     "@workspace/storage": "workspace:*",
     "@xmldom/xmldom": "catalog:",
     "busboy": "catalog:",
