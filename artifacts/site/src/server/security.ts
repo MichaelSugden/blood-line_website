@@ -4,10 +4,13 @@ import { NOSCRIPT_CSS } from "./head";
 // Headers on public responses (api-design.md section 2, QA-M2): CSP with a per-request nonce for the head scripts,
 // no framing, a fixed permissions policy, and HSTS only when switched on for an https SITE_URL.
 
-// Hosts the GTM container and GA4 use (Google's CSP guidance for Tag Manager and Analytics 4).
+// Hosts the GTM container and GA4 use, Google Signals included: Google's CSP list for Tag Manager and for GA4 with its
+// ads features (developers.google.com/tag-platform/security/guides/csp, read 2026-12-18), the GA4 region endpoint on
+// analytics.google.com, and google.nl as the only Google country domain (QA2-m1). Scripts stay on Tag Manager only.
 const GTM_SCRIPT = ["https://www.googletagmanager.com"];
-const GTM_CONNECT = ["https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com"];
-const GTM_IMG = ["https://*.google-analytics.com", "https://*.googletagmanager.com"];
+const SIGNALS = ["https://*.google.com", "https://*.google.nl", "https://*.g.doubleclick.net"];
+const GTM_CONNECT = ["https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", ...SIGNALS, "https://pagead2.googlesyndication.com"];
+const GTM_IMG = ["https://*.google-analytics.com", "https://*.googletagmanager.com", ...SIGNALS];
 
 export const newNonce = () => randomBytes(16).toString("base64");
 

@@ -4,7 +4,8 @@
 // The server must log at info level to <file> (invite and reset links are read from it while mail is the log provider)
 // and share this process's APP_SECRET and DATABASE_URL. Needs a database with no active Admin other than its own.
 // Every password is generated here at run time. Users, items, media, redirects and submissions it creates carry the run
-// id and are deleted at the end.
+// id and are deleted at the end, also when the run stops early or is stopped by a signal (check-cleanup.ts). It writes to
+// the database: never run it on production.
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
@@ -36,6 +37,7 @@ import { createStorage } from "@workspace/storage";
 import { and, count, eq, inArray, isNull, like } from "drizzle-orm";
 import express from "express";
 import sharp from "sharp";
+import { accountEmail, accountPattern, assertRunning, Cleanup, installStopHandlers, isStopping, sweepLeftovers, track } from "./check-cleanup";
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -74,7 +76,7 @@ function call(base: string, method: string, p: string, o: CallOpts = {}): Promis
   if (o.gzip) headers["accept-encoding"] = "gzip";
   if (payload && !o.chunked) headers["content-length"] = String(payload.byteLength);
   Object.assign(headers, o.headers ?? {});
-  return new Promise((resolve, reject) => {
+  return track(() => new Promise((resolve, reject) => {
     const req = request({ hostname: u.hostname, port: u.port, path: u.pathname + u.search, method, headers, timeout: 60_000 }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
@@ -100,7 +102,7 @@ function call(base: string, method: string, p: string, o: CallOpts = {}): Promis
       } else req.write(payload);
     }
     req.end();
-  });
+  }));
 }
 
 function multipart(fields: Record<string, string>, file: { name: string; bytes: Buffer; type: string }): { body: Buffer; type: string } {
@@ -258,7 +260,9 @@ type Ctx = {
 };
 
 let xffSeq = 0;
-const newXff = (run: string) => `198.51.${(Number.parseInt(run.slice(0, 2), 16) % 200) + 1}.${(xffSeq++ % 250) + 1}`;
+// Documentation range with the run's 32 random bits, so a run never shares an address (and its rate limits) with an
+// earlier run inside the lock windows.
+const newXff = (run: string) => `2001:db8:${run.slice(0, 4)}:${run.slice(4, 8)}::${(++xffSeq).toString(16)}`;
 
 async function auditCount(db: Ctx["db"]): Promise<number> {
   const [r] = await db.select({ n: count() }).from(schema.auditLog);
@@ -329,7 +333,7 @@ async function sweep(ctx: Ctx, routes: RouteInfo[], cookie: string | undefined, 
 
 async function runAdminCreate(args: string[], stdin: string): Promise<{ code: number; out: string }> {
   const tsx = createRequire(import.meta.url).resolve("tsx/cli");
-  return new Promise((resolve) => {
+  return track(() => new Promise((resolve) => {
     const child = spawn(process.execPath, [tsx, "src/admin-create.ts", ...args, "--skip-migrations"], {
       cwd: SCRIPTS,
       env: { ...process.env, DATABASE_POOL_MAX: "1" },
@@ -344,7 +348,7 @@ async function runAdminCreate(args: string[], stdin: string): Promise<{ code: nu
       resolve({ code: code ?? -1, out });
     });
     child.stdin.end(stdin);
-  });
+  }));
 }
 
 async function run(base: string, logFile: string): Promise<Case[]> {
@@ -358,25 +362,27 @@ async function run(base: string, logFile: string): Promise<Case[]> {
   const otherAdmins = await db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.role, "admin"), eq(schema.users.status, "active")));
   if (otherAdmins.length) throw new Error("the database has an active Admin; run this check on a database without one (the last-Admin rule needs it)");
 
-  const mail = (who: string) => `check-${run}-${who}@example.com`;
+  const mail = (who: string) => accountEmail("api", run, who);
   const created = { users: [] as string[], media: [] as string[], redirects: [] as string[], submissions: [] as string[], items: [] as { type: string; id: string }[] };
   const pw = { admin: genPassword(), editor: genPassword() };
+  const pageVersions = await db.select({ key: schema.fixedPageTranslations.pageKey, locale: schema.fixedPageTranslations.locale, version: schema.fixedPageTranslations.version }).from(schema.fixedPageTranslations);
+  const [settingsBefore] = await db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
+  // Registered before the first row exists; runs at the end, on an error and on a stop signal.
+  const clean = new Cleanup();
+  clean.add("rows and accounts", () => cleanup(db, run, created, pageVersions, settingsBefore));
 
   // Fixed accounts for this run, created directly in the database.
   const mkUser = async (who: string, role: "admin" | "editor", password: string) => {
-    const [u] = await db
-      .insert(schema.users)
-      .values({ email: mail(who), name: `Check ${who}`, role, status: "active", passwordHash: await hashPassword(password), passwordChangedAt: new Date() })
-      .returning({ id: schema.users.id });
+    const passwordHash = await hashPassword(password);
+    assertRunning("account");
+    const [u] = await track(() => db.insert(schema.users).values({ email: mail(who), name: `Check ${who}`, role, status: "active", passwordHash, passwordChangedAt: new Date() }).returning({ id: schema.users.id }));
     created.users.push(u!.id);
     return u!.id;
   };
-  const adminId = await mkUser("admin", "admin", pw.admin);
-  await mkUser("editor", "editor", pw.editor);
-  const pageVersions = await db.select({ key: schema.fixedPageTranslations.pageKey, locale: schema.fixedPageTranslations.locale, version: schema.fixedPageTranslations.version }).from(schema.fixedPageTranslations);
-  const [settingsBefore] = await db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
-
   try {
+    const adminId = await mkUser("admin", "admin", pw.admin);
+    await mkUser("editor", "editor", pw.editor);
+
     // ---------- routes and roles ----------
     const routes = listRoutes(createApiRouter(apiDeps(base)));
     add(`every API route is classified (${routes.length} routes)`, judgeClassified(routes, 60));
@@ -1095,6 +1101,7 @@ async function run(base: string, logFile: string): Promise<Case[]> {
     // ---------- submissions ----------
     {
       const values = [`=HYPERLINK("https://evil.example","x")`, `+SUM(1,2)`, `-2+3`, `@cmd`];
+      assertRunning("submissions");
       const rows = await db
         .insert(schema.contactSubmissions)
         .values([
@@ -1103,7 +1110,7 @@ async function run(base: string, logFile: string): Promise<Case[]> {
         ])
         .returning({ id: schema.contactSubmissions.id });
       created.submissions.push(...rows.map((r) => r.id));
-      const list = await call(base, "GET", `/api/admin/submissions?q=${encodeURIComponent(`check-${run}`)}`, { cookie: admin });
+      const list = await call(base, "GET", `/api/admin/submissions?q=${encodeURIComponent(accountPattern("api", run).slice(0, -2))}`, { cookie: admin });
       const view = await write(ctx, "GET", `/api/admin/submissions/${rows[0]!.id}`, { cookie: admin }, "view submission (marks read)");
       const csv = await write(ctx, "GET", `/api/admin/submissions/export.csv?from=${new Date().toISOString().slice(0, 10)}`, { cookie: admin }, "export submissions");
       const resend = await write(ctx, "POST", `/api/admin/submissions/${rows[0]!.id}/resend`, { cookie: admin, json: {} });
@@ -1157,7 +1164,7 @@ async function run(base: string, logFile: string): Promise<Case[]> {
       add(`an audit row for every write in the run (${ctx.writes.length} writes)`, judgeAudit(ctx.writes, 60));
     }
   } finally {
-    await cleanup(db, run, created, pageVersions, settingsBefore);
+    await clean.run();
   }
   return ctx.cases;
 }
@@ -1188,7 +1195,7 @@ async function cleanup(
   await db.delete(schema.redirects).where(like(schema.redirects.toPath, `%check-${run}%`));
   if (created.media.length) await db.delete(schema.media).where(inArray(schema.media.id, created.media));
   if (created.submissions.length) await db.delete(schema.contactSubmissions).where(inArray(schema.contactSubmissions.id, created.submissions));
-  await db.delete(schema.users).where(like(schema.users.email, `check-${run}-%`));
+  await db.delete(schema.users).where(like(schema.users.email, accountPattern("api", run)));
   for (const p of pageVersions) {
     await db
       .update(schema.fixedPageTranslations)
@@ -1240,14 +1247,21 @@ async function selfTest(base: string): Promise<number> {
 
   // Router known-bads: each on its own in-process server with the real router changed in one place.
   const editorPw = genPassword();
-  const [ed] = await db
-    .insert(schema.users)
-    .values({ email: `check-${run}-st@example.com`, name: "Check self-test", role: "editor", status: "active", passwordHash: await hashPassword(editorPw), passwordChangedAt: new Date() })
-    .returning({ id: schema.users.id });
-  const session = await createSession(db, ed!.id, { ipHash: null, userAgent: "check" });
-  const cookie = sessionCookie(session.token).split(";")[0]!.split("=")[1]!;
   const servers: Server[] = [];
+  const clean = new Cleanup();
+  clean.add("self-test account", () => db.delete(schema.users).where(like(schema.users.email, accountPattern("api", run))));
+  clean.add("in-process servers", async () => {
+    for (const s of servers) await new Promise((r) => s.close(() => r(null)));
+  });
   try {
+    assertRunning("account");
+    const [ed] = await db
+      .insert(schema.users)
+      .values({ email: accountEmail("api", run, "st"), name: "Check self-test", role: "editor", status: "active", passwordHash: await hashPassword(editorPw), passwordChangedAt: new Date() })
+      .returning({ id: schema.users.id });
+    const session = await createSession(db, ed!.id, { ipHash: null, userAgent: "check" });
+    const cookie = sessionCookie(session.token).split(";")[0]!.split("=")[1]!;
+
     const planted = createApiRouter(apiDeps(base));
     planted.get("/admin/zz-unclassified", (_q, s) => void s.json({}));
     plant("classification judge: a route without an access level", judgeClassified(listRoutes(planted), 60));
@@ -1272,8 +1286,7 @@ async function selfTest(base: string): Promise<number> {
     const forged = await call(noCsrf.base, "PUT", "/api/admin/profile", { csrf: false, cookie, body: Buffer.from(JSON.stringify({ name: "Forged" })), headers: { "content-type": "application/json", origin: "https://evil.example" } });
     plant("CSRF judge: the guard removed lets a foreign Origin write", judgeStatus("foreign Origin", forged, 403));
   } finally {
-    for (const s of servers) await new Promise((r) => s.close(() => r(null)));
-    await db.delete(schema.users).where(eq(schema.users.id, ed!.id));
+    await clean.run();
   }
 
   const DECLARED = 17;
@@ -1300,6 +1313,8 @@ async function main(): Promise<number> {
     console.error("usage: tsx src/check-admin-api.ts <base-url> --server-log <file> [--self-test]");
     return 2;
   }
+  installStopHandlers();
+  await sweepLeftovers();
   if (args.includes("--self-test")) return selfTest(base);
   const cases = await run(base, logFile!);
   const DECLARED = 49;
@@ -1312,12 +1327,15 @@ async function main(): Promise<number> {
   return failed ? 1 : 0;
 }
 
+// After a stop signal the signal handler finishes the clean-up and sets the exit code.
 main()
   .then(async (code) => {
+    if (isStopping()) return;
     await closeDb();
     process.exit(code);
   })
   .catch(async (e: unknown) => {
+    if (isStopping()) return;
     console.log(`ERROR | ${(e as Error).stack ?? (e as Error).message}`);
     await closeDb();
     process.exit(2);

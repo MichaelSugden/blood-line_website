@@ -2,7 +2,7 @@
 // (docs/copy/<locale>/) and the strategy sitemap (docs/strategy/sitemap.md), never from the database.
 // Usage: tsx src/check-site.ts <base-url> [--indexable [--gtm]] [--self-test]
 // The base URL must equal SITE_URL on the server. --indexable states that the server runs with SITE_INDEXABLE=true;
-// --gtm that it also has a GTM_ID (the page CSP then allows the Tag Manager hosts).
+// --gtm that it also has a GTM_ID (the page CSP then allows the Tag Manager and GA4 hosts, Google Signals included).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -190,6 +190,40 @@ export type Mode = { base: string; indexable: boolean; gtm?: boolean };
 // JSON-LD and meta tags included (QA-m7).
 const SLOT = /\{[a-z][a-z0-9 ,'-]*\}/g;
 
+const gtmOn = (m: Mode) => m.indexable && m.gtm === true;
+
+// Requests the page CSP must let through with GTM on, per directive: Google's CSP list for Tag Manager and GA4 with its
+// ads features, Google Signals included (developers.google.com/tag-platform/security/guides/csp, read 2026-12-18), the
+// GA4 region endpoint on analytics.google.com, and the Dutch Google domain for audience hits (QA2-m1).
+export const GTM_MUST_ALLOW: Record<string, string[]> = {
+  "script-src": ["https://www.googletagmanager.com"],
+  "connect-src": [
+    "https://www.googletagmanager.com",
+    "https://region1.google-analytics.com",
+    "https://region1.analytics.google.com",
+    "https://stats.g.doubleclick.net",
+    "https://www.google.com",
+    "https://www.google.nl",
+    "https://pagead2.googlesyndication.com",
+  ],
+  "img-src": ["https://www.googletagmanager.com", "https://region1.google-analytics.com", "https://stats.g.doubleclick.net", "https://www.google.com", "https://www.google.nl"],
+  "frame-src": ["https://www.googletagmanager.com"],
+};
+const GOOGLE_TOKEN = /google|doubleclick|gstatic/;
+
+// CSP host-source match for an https origin: an exact host, or "*." for any subdomain of the rest.
+export function cspAllows(directive: string, origin: string): boolean {
+  const host = new URL(origin).hostname;
+  return directive
+    .split(" ")
+    .slice(1)
+    .some((t) => {
+      const m = /^https:\/\/(\*\.)?([a-z0-9.-]+)$/.exec(t);
+      if (!m) return false;
+      return m[1] ? host.endsWith(`.${m[2]}`) : host === m[2];
+    });
+}
+
 // Security headers on public HTML (api-design.md section 2, QA-M2), and the nonce on every executable script.
 export function headerProblems(m: Mode, headers: Headers, html: string): string[] {
   const fail: string[] = [];
@@ -203,9 +237,11 @@ export function headerProblems(m: Mode, headers: Headers, html: string): string[
   if (/unsafe-inline|unsafe-eval|strict-dynamic|\*/.test(script)) fail.push(`CSP script-src too wide: "${script}"`);
   if (/unsafe-inline/.test(dir("style-src"))) fail.push("CSP style-src allows unsafe-inline");
   for (const want of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'"]) if (!csp.includes(want)) fail.push(`CSP lacks ${want}`);
-  const gtmHosts = /googletagmanager|google-analytics/.test(csp);
-  const wantGtm = m.indexable && m.gtm === true;
-  if (gtmHosts !== wantGtm) fail.push(wantGtm ? "CSP lacks the GTM host" : "CSP allows the GTM host where GTM is off");
+  if (gtmOn(m)) {
+    for (const [d, urls] of Object.entries(GTM_MUST_ALLOW)) for (const u of urls) if (!cspAllows(dir(d), u)) fail.push(`CSP lacks the GTM host: ${d} ${u}`);
+    const extra = script.split(" ").filter((t) => GOOGLE_TOKEN.test(t) && t !== "https://www.googletagmanager.com");
+    if (extra.length) fail.push(`CSP script-src allows ${extra.join(" ")}`);
+  } else if (GOOGLE_TOKEN.test(csp)) fail.push("CSP allows the GTM host where GTM is off");
   const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map((x) => x[1]!).filter((a) => !/type="application\/(?:ld\+)?json"/.test(a));
   const without = scripts.filter((a) => !nonce || !a.includes(`nonce="${nonce}"`));
   if (without.length) fail.push(`${without.length} script without the CSP nonce`);
@@ -536,7 +572,11 @@ const WANT: Record<string, string> = {
   "CSP with unsafe-inline scripts": "CSP script-src too wide",
   "inline script without the nonce": "script without the CSP nonce",
   "GTM host where GTM is off": "CSP allows the GTM host",
+  "Signals host where GTM is off": "CSP allows the GTM host",
   "GTM host missing where GTM is on": "CSP lacks the GTM host",
+  "round 1 CSP: Signals collect blocked": "CSP lacks the GTM host: connect-src https://stats.g.doubleclick.net",
+  "round 1 CSP: audience image blocked": "CSP lacks the GTM host: img-src https://www.google.com",
+  "Google host other than Tag Manager in script-src": "CSP script-src allows https://www.google.com",
   "style attribute in the page": "style attribute",
   "X-Frame-Options missing": "X-Frame-Options",
   "HSTS on http": "Strict-Transport-Security on an http origin",
@@ -572,6 +612,13 @@ async function selfTest(m: Mode) {
     return x;
   };
   const inMain = (html: string, add: string) => html.replace("</main>", `<p>${add}</p></main>`);
+  const cspOf = h.headers.get("content-security-policy") ?? "";
+  const csp = (v: string) => hdr(h.headers, "content-security-policy", v);
+  // The GTM-on policy as shipped in fix round 1 (before QA2-m1): no Signals or google.com hosts.
+  const ROUND1 = (v: string) =>
+    v
+      .replace(/connect-src [^;]*/, "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com")
+      .replace(/img-src [^;]*/, "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com");
   const enTitle = copyFacts("en", "service-brand-strategy").title;
   const xd = `<link rel="alternate" hreflang="x-default" href="${m.base}/" />`;
   const bad: [string, Expect, number, Headers, string][] = [
@@ -606,9 +653,17 @@ async function selfTest(m: Mode) {
     ["CSP allows framing", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace("frame-ancestors 'none'", "frame-ancestors *")), h.body],
     ["CSP with unsafe-inline scripts", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")), h.body],
     ["inline script without the nonce", home, 200, h.headers, h.body.replace("</head>", "<script>void 0</script></head>")],
-    m.gtm
-      ? ["GTM host missing where GTM is on", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace(/ https:\/\/[^ ;]*(?:googletagmanager|google-analytics)[^ ;]*/g, "")), h.body]
-      : ["GTM host where GTM is off", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com")), h.body],
+    ...(gtmOn(m)
+      ? ([
+          ["GTM host missing where GTM is on", home, 200, csp(cspOf.replace(/ https:\/\/[^ ;]*(?:googletagmanager|google-analytics)[^ ;]*/g, "")), h.body],
+          ["round 1 CSP: Signals collect blocked", home, 200, csp(ROUND1(cspOf)), h.body],
+          ["round 1 CSP: audience image blocked", home, 200, csp(ROUND1(cspOf)), h.body],
+          ["Google host other than Tag Manager in script-src", home, 200, csp(cspOf.replace("script-src 'self'", "script-src 'self' https://www.google.com")), h.body],
+        ] as [string, Expect, number, Headers, string][])
+      : ([
+          ["GTM host where GTM is off", home, 200, csp(cspOf.replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com")), h.body],
+          ["Signals host where GTM is off", home, 200, csp(cspOf.replace("img-src 'self' data:", "img-src 'self' data: https://*.g.doubleclick.net")), h.body],
+        ] as [string, Expect, number, Headers, string][])),
     ["style attribute in the page", home, 200, h.headers, h.body.replace(/<h2 class="v2-h2/, '<h2 style="margin-top:0" class="v2-h2')],
     ["X-Frame-Options missing", home, 200, hdr(h.headers, "x-frame-options", null), h.body],
     ["HSTS on http", home, 200, hdr(h.headers, "strict-transport-security", "max-age=31536000"), h.body],
@@ -672,7 +727,7 @@ async function selfTest(m: Mode) {
   for (const [name, fail] of surface) verdict(name, fail);
 
   const total = bad.length + surface.length;
-  const DECLARED = m.indexable ? 49 : 43;
+  const DECLARED = (m.indexable ? 49 : 43) + (gtmOn(m) ? 3 : 1);
   if (total !== DECLARED) {
     console.log(`ERROR | ran ${total} known-bad cases, declared ${DECLARED}`);
     process.exit(2);

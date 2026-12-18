@@ -8,7 +8,8 @@
 // only through the front.
 // The server logs at info level to <file> (invite links are read from it) and shares DATABASE_URL. Chromium runs from
 // PLAYWRIGHT_CHROMIUM_PATH or the newest installed chromium_headless_shell build. Every password is generated at run
-// time; users, items, media and redirects the check creates carry the run id and are removed at the end.
+// time; users, items, media and redirects the check creates carry the run id and are removed at the end, also when the
+// run stops early or is stopped by a signal (check-cleanup.ts). It writes to the database: never run it on production.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
@@ -23,6 +24,7 @@ import { itemPath } from "@workspace/i18n";
 import { eq, inArray, like } from "drizzle-orm";
 import { type Browser, type BrowserContext, type BrowserType, chromium, firefox, type Page, webkit } from "playwright-core";
 import sharp from "sharp";
+import { accountEmail, accountPattern, assertRunning, Cleanup, installStopHandlers, isStopping, sweepLeftovers, track } from "./check-cleanup";
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Case = { name: string; fail: string[] };
@@ -47,7 +49,7 @@ function call(base: string, method: string, p: string, o: { json?: unknown; cook
     headers["content-length"] = String(payload.byteLength);
   }
   if (o.cookie) headers.cookie = `${SESSION_COOKIE}=${o.cookie}`;
-  return new Promise((resolve, reject) => {
+  return track(() => new Promise((resolve, reject) => {
     const req = request({ hostname: u.hostname, port: u.port, path: u.pathname + u.search, method, headers, timeout: 60_000 }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
@@ -62,7 +64,7 @@ function call(base: string, method: string, p: string, o: { json?: unknown; cook
     req.on("error", reject);
     if (payload) req.write(payload);
     req.end();
-  });
+  }));
 }
 
 async function apiLogin(base: string, email: string, password: string): Promise<string> {
@@ -240,7 +242,9 @@ function chromiumPath(): string | undefined {
 }
 
 async function launch(engine: Engine): Promise<Browser> {
-  return ENGINES[engine].launch(engine === "chromium" ? { executablePath: chromiumPath() } : {});
+  // Signals are handled by the check's own clean-up, which closes the browser itself.
+  const signals = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
+  return ENGINES[engine].launch(engine === "chromium" ? { executablePath: chromiumPath(), ...signals } : signals);
 }
 
 type Watch = { console: ConsoleLine[]; csp: string[]; network: ConsoleLine[] };
@@ -339,367 +343,30 @@ async function engineRun(r: Run): Promise<void> {
   };
   const db = getDb();
   const tag = `${run}-${engine.slice(0, 2)}`;
-  const mail = (who: string) => `check-ui-${tag}-${who}@example.com`;
+  const mail = (who: string) => accountEmail("ui", tag, who);
   const pw = { admin: genPassword(), editor: genPassword(), invitee: genPassword() };
   const created = { users: [] as string[], media: [] as string[], redirects: [] as string[], cases: [] as string[] };
-  const mkUser = async (who: string, role: "admin" | "editor", password: string) => {
-    const [u] = await db
-      .insert(schema.users)
-      .values({ email: mail(who), name: `Check ${who}`, role, status: "active", passwordHash: await hashPassword(password), passwordChangedAt: new Date() })
-      .returning({ id: schema.users.id });
-    created.users.push(u!.id);
-    return u!.id;
-  };
-  await mkUser("admin", "admin", pw.admin);
-  await mkUser("editor", "editor", pw.editor);
-  const adminApi = await apiLogin(base, mail("admin"), pw.admin);
-
-  // The service the Editor edits, and its record to restore at the end.
-  const services = await call(base, "GET", "/api/admin/services?pageSize=100", { cookie: adminApi });
-  const svcItem = (services.json?.items as Json[] | undefined)?.find((i) => i.status === "published" && i.translations?.en?.isPublished && i.translations?.nl?.isPublished);
-  const svcBefore = svcItem ? (await call(base, "GET", `/api/admin/services/${svcItem.id}`, { cookie: adminApi })).json : null;
-
   const w: Watch = { console: [], csp: [], network: [] };
-  const browser = await launch(engine);
-  try {
-    // ---------- sign in and out ----------
-    {
-      const ctx = await watched(browser, w);
-      const page = await ctx.newPage();
-      await page.goto(`${web}/admin/content/posts`, { timeout: T });
-      await h1(page, "Sign in");
-      const redirected = page.url().includes("/admin/sign-in?next=");
-      await page.fill("#f-email", mail("editor"));
-      await page.fill("#f-password", pw.editor);
-      await page.getByRole("button", { name: "Sign in" }).click();
-      await h1(page, "Blog posts");
-      const inCookies = await ctx.cookies();
-      await page.getByRole("button", { name: "Sign out" }).click();
-      await h1(page, "Sign in");
-      const outCookies = await ctx.cookies();
-      const after = await page.evaluate(() => fetch("/api/auth/me").then((x) => x.status));
-      add("sign in returns to the asked screen, sign out ends the session", [
-        ...judgeTrue("not sent to sign-in with next", redirected, page.url()),
-        ...judgeSessionCookie("in", inCookies as CookieView[]),
-        ...judgeSessionCookie("out", outCookies as CookieView[]),
-        ...judgeTrue("session still valid after sign-out", after === 401, String(after)),
-      ]);
-      await ctx.close();
-    }
+  let adminApi = "";
+  let svcItem: Json = null;
+  let svcBefore: Json = null;
+  let openBrowser: Browser | null = null;
 
-    // ---------- Editor ----------
-    {
-      const ctx = await watched(browser, w);
-      const page = await ctx.newPage();
-      await signIn(page, web, mail("editor"), pw.editor);
-      add("Editor sees no Admin-only navigation", judgeNav("editor", await navLinks(page)));
-      await page.goto(`${web}/admin/users`, { timeout: T });
-      await h1(page, "No access");
-      const usersShown = await page.locator("text=Invite a user").count();
-      await page.goto(`${web}/admin/settings`, { timeout: T });
-      await h1(page, "No access");
-      add("a forced Admin URL shows the no-access screen", judgeTrue("the users screen rendered for an Editor", usersShown === 0));
-
-      if (!svcItem || !svcBefore) add("Editor edits a service in both languages and publishes it", ["no published bilingual service to edit"]);
-      else {
-        const marker = `Check ${tag}`;
-        const en = itemPath("service", "en", svcBefore.translations.en.slug);
-        const nl = itemPath("service", "nl", svcBefore.translations.nl.slug);
-        await page.goto(`${web}/admin/`, { timeout: T });
-        await h1(page, "Dashboard");
-        await page.locator('nav[aria-label="Admin"] a', { hasText: "Services" }).click();
-        await h1(page, "Services");
-        await page.locator("main table a", { hasText: String(svcItem.title || svcItem.translations.en.title) }).first().click();
-        await page.locator("#f-en-subtitle").waitFor({ timeout: T });
-        await page.fill("#f-en-subtitle", `${svcBefore.translations.en.subtitle} ${marker} EN`);
-        await page.getByRole("tab", { name: /Dutch/ }).click();
-        await page.fill("#f-nl-subtitle", `${svcBefore.translations.nl.subtitle} ${marker} NL`);
-        await page.getByRole("button", { name: "Save changes" }).click();
-        await page.locator('[role="status"]', { hasText: /^Saved\.$/ }).waitFor({ timeout: T });
-        const liveEn = await call(base, "GET", en);
-        const liveNl = await call(base, "GET", nl);
-        await page.getByRole("button", { name: "Unpublish" }).click();
-        await page.locator('[role="status"]', { hasText: "Unpublished" }).waitFor({ timeout: T });
-        const offEn = await call(base, "GET", en);
-        await page.getByRole("button", { name: "Publish", exact: true }).click();
-        await page.locator('[role="status"]', { hasText: /^Published\.$/ }).waitFor({ timeout: T });
-        const backEn = await call(base, "GET", en);
-        const backNl = await call(base, "GET", nl);
-        add("Editor edits a service in both languages and publishes it", [
-          ...judgeMarker("English page after save", liveEn, `${marker} EN`, true),
-          ...judgeMarker("Dutch page after save", liveNl, `${marker} NL`, true),
-          ...judgeMarker("English page after unpublish", offEn, marker, false, 404),
-          ...judgeMarker("English page after publish", backEn, `${marker} EN`, true),
-          ...judgeMarker("Dutch page after publish", backNl, `${marker} NL`, true),
-        ]);
-      }
-      await ctx.close();
-    }
-
-    // ---------- Admin ----------
-    const ctx = await watched(browser, w);
-    const page = await ctx.newPage();
-    await signIn(page, web, mail("admin"), pw.admin);
-    add("Admin sees the Admin navigation", judgeNav("admin", await navLinks(page)));
-
-    // Invite: the link from the server log opens the accept screen and creates the account.
-    {
-      await page.locator('nav[aria-label="Admin"] a', { hasText: "Users" }).click();
-      await h1(page, "Users");
-      await page.getByRole("button", { name: "Invite a user" }).click();
-      const off = statSync(r.log).size;
-      await page.fill("#f-email", mail("invitee"));
-      await page.fill("#f-name", "Check invitee");
-      await page.getByRole("button", { name: "Send invitation" }).click();
-      await page.locator('[role="status"]', { hasText: "is invited." }).waitFor({ timeout: T });
-      const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, mail("invitee")));
-      if (u) created.users.push(u.id);
-      let link: string | null = null;
-      for (let i = 0; i < 20 && !link; i++) {
-        link = u ? linkFromLog(r.log, off, u.id, "invite") : null;
-        if (!link) await new Promise((s) => setTimeout(s, 250));
-      }
-      const fail: string[] = judgeTrue("invite link in the server log", Boolean(link));
-      if (link) {
-        const ictx = await watched(browser, w);
-        const ip = await ictx.newPage();
-        await ip.goto(link.replace(/^https?:\/\/[^/]+/, web), { timeout: T });
-        await h1(ip, "Accept your invitation");
-        await ip.fill("#f-name", "Check invitee");
-        await ip.fill("#f-password", pw.invitee);
-        await ip.fill("#f-confirm", pw.invitee);
-        await ip.getByRole("button", { name: "Create my account" }).click();
-        await h1(ip, "Dashboard");
-        const me: Json = await ip.evaluate(() => fetch("/api/auth/me").then((x) => x.json()));
-        fail.push(...judgeTrue("the invitee is signed in as an Editor", me?.email === mail("invitee") && me?.role === "editor", JSON.stringify(me)));
-        await ictx.close();
-      }
-      add("Admin invites a user who accepts from the logged link", fail);
-    }
-
-    // Upload with alt text in both languages.
-    const file = `check-ui-${tag}.png`;
-    let mediaId: string | null = null;
-    {
-      const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: { r: randomBytes(1)[0]!, g: 90, b: 160 } } }).png().toBuffer();
-      await page.locator('nav[aria-label="Admin"] a', { hasText: "Media library" }).click();
-      await h1(page, "Media library");
-      await page.getByRole("button", { name: "Upload image" }).click();
-      await page.setInputFiles("#f-file", { name: file, mimeType: "image/png", buffer: png });
-      await page.fill("#f-altEn", `Check image ${tag}`);
-      await page.fill("#f-altNl", `Controlebeeld ${tag}`);
-      await page.getByRole("button", { name: "Upload", exact: true }).click();
-      await h1(page, file);
-      mediaId = page.url().split("/").pop() ?? null;
-      if (mediaId) created.media.push(mediaId);
-      const m = mediaId ? (await call(base, "GET", `/api/admin/media/${mediaId}`, { cookie: adminApi })).json : null;
-      add("Admin uploads an image with alt text in both languages", [
-        ...judgeTrue("media item stored", Boolean(m?.id)),
-        ...judgeTrue("English alt text stored", m?.altEn === `Check image ${tag}`, m?.altEn),
-        ...judgeTrue("Dutch alt text stored", m?.altNl === `Controlebeeld ${tag}`, m?.altNl),
-      ]);
-    }
-
-    // Case study: a draft (made through the API from a published one) gets the image attached, is previewed, published.
-    {
-      const list = await call(base, "GET", "/api/admin/case-studies?pageSize=100", { cookie: adminApi });
-      const src = (list.json?.items as Json[]).find((i) => i.status === "published");
-      const full = (await call(base, "GET", `/api/admin/case-studies/${src.id}`, { cookie: adminApi })).json;
-      const title = `Check case ${tag}`;
-      const slugs = { en: `check-ui-${tag}`, nl: `check-ui-${tag}-nl` };
-      const body: Json = { ...full, clientName: `Check client ${tag}`, showOnHome: false };
-      for (const k of ["id", "status", "sortOrder", "createdAt", "updatedAt", "createdBy", "updatedBy", "version"]) delete body[k];
-      for (const l of ["en", "nl"] as const) {
-        const { isPublished: _p, ...tr } = full.translations[l];
-        body.translations[l] = { ...tr, slug: slugs[l], title: `${title} ${l}`, cardTitle: `${title} ${l}` };
-      }
-      const made = await call(base, "POST", "/api/admin/case-studies", { json: body, cookie: adminApi });
-      const fail: string[] = judgeTrue("draft case study created", made.status === 201, `${made.status} ${made.text.slice(0, 200)}`);
-      if (made.status === 201) {
-        const id = made.json.id as string;
-        created.cases.push(id);
-        const pathEn = itemPath("caseStudy", "en", slugs.en);
-        await page.goto(`${web}/admin/content/case-studies/${id}`, { timeout: T });
-        await page.locator("#f-cardMediaId").waitFor({ timeout: T });
-        await page.locator("#f-cardMediaId").click();
-        const dialog = page.locator("dialog[open]");
-        await dialog.getByLabel("Search by file name or alt text").fill(file);
-        await dialog.locator("button", { hasText: file }).first().click();
-        await page.locator("dialog[open]").waitFor({ state: "detached", timeout: T });
-        await page.getByRole("button", { name: "Save changes" }).click();
-        await page.locator('[role="status"]', { hasText: /^Saved\.$/ }).waitFor({ timeout: T });
-        const stored = (await call(base, "GET", `/api/admin/case-studies/${id}`, { cookie: adminApi })).json;
-        fail.push(...judgeTrue("the uploaded image is the card image", stored?.cardMediaId === mediaId, stored?.cardMediaId));
-
-        // Preview of the draft: signed in through the edit screen link, anonymous through plain HTTP.
-        const href = (await page.getByRole("link", { name: /Preview English/ }).getAttribute("href")) ?? "";
-        fail.push(...judgeTrue("the edit screen links the preview", href === `${pathEn}?preview=1`, href));
-        const pp = await ctx.newPage();
-        const resp = await pp.goto(web + href, { timeout: T });
-        const signedIn = { status: resp?.status() ?? 0, text: await pp.content(), headers: (await resp?.allHeaders()) ?? {} };
-        await pp.close();
-        const anon = await call(base, "GET", `${pathEn}?preview=1`);
-        add("preview shows the draft only with a session", judgePreview(signedIn, anon, `${title} en`));
-
-        await page.getByRole("button", { name: "Publish", exact: true }).click();
-        await page.locator('[role="status"]', { hasText: /^Published\.$/ }).waitFor({ timeout: T });
-        const live = await call(base, "GET", pathEn);
-        const overview = await call(base, "GET", "/case-studies/");
-        const media = mediaId ? (await call(base, "GET", `/api/admin/media/${mediaId}`, { cookie: adminApi })).json : null;
-        const urls: string[] = media ? [media.url, ...media.variants.map((v: Json) => v.url)].map((u: string) => new URL(u, base).pathname) : [];
-        fail.push(...judgeMarker("published case study page", live, `${title} en`, true));
-        fail.push(...judgeTrue("the attached image is on the case studies overview", urls.some((u) => overview.text.includes(u)), urls[0]));
-      }
-      add("Admin attaches the image and publishes a case study", fail);
-    }
-
-    // Redirect created in the screen and followed in one hop.
-    {
-      const from = `/check-ui-${tag}-old/`;
-      await page.goto(`${web}/admin/redirects`, { timeout: T });
-      await h1(page, "Redirects");
-      await page.getByRole("button", { name: "New redirect" }).click();
-      await page.fill("#f-fromPath", from);
-      await page.fill("#f-toPath", "/contact/");
-      await page.locator("dialog[open]").getByRole("button", { name: "Save" }).click();
-      await page.locator('[role="status"]', { hasText: `Saved: ${from}` }).waitFor({ timeout: T });
-      const rows = await db.select({ id: schema.redirects.id }).from(schema.redirects).where(eq(schema.redirects.fromPath, from));
-      created.redirects.push(...rows.map((x) => x.id));
-      const first = await call(base, "GET", from);
-      const second = await call(base, "GET", String(first.headers.location ?? "/missing/").replace(/^https?:\/\/[^/]+/, ""));
-      await page.fill('input[placeholder="/old-page/"]', from);
-      await page.getByRole("button", { name: "Test", exact: true }).click();
-      const tool = page.locator('[role="status"]', { hasText: "301 redirect to /contact/" });
-      await tool.waitFor({ timeout: T });
-      add("Admin creates a redirect that answers in one hop", judgeOneHop(first, "/contact/", second));
-    }
-
-    // Submissions export downloads a CSV.
-    {
-      await page.goto(`${web}/admin/submissions`, { timeout: T });
-      await h1(page, "Submissions");
-      const [dl] = await Promise.all([page.waitForEvent("download", { timeout: T }), page.getByRole("link", { name: "Export CSV" }).click()]);
-      const p = await dl.path();
-      add("Admin exports submissions as CSV", judgeCsvFile(dl.suggestedFilename(), p ? readFileSync(p, "utf8") : ""));
-    }
-
-    // axe and screenshots (Chromium) on each main screen.
-    if (engine === "chromium") {
-      const fails: string[] = [];
-      const summary: string[] = [];
-      for (const [name, route] of AXE_SCREENS) {
-        const url = route === "SERVICE" ? `/admin/content/services/${svcItem?.id}` : route === "MEDIA" ? `/admin/media/${mediaId}` : route;
-        await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(web + url, { timeout: T });
-        await page.locator("h1").first().waitFor({ timeout: T });
-        await page.waitForLoadState("networkidle", { timeout: T }).catch(() => undefined);
-        const res = await axeRun(page);
-        fails.push(...judgeAxe(name, res));
-        summary.push(`${name} ${res.violations.length}v/${res.passes.length}p`);
-        if (r.shots) {
-          const slug = name.replace(/\s+/g, "-");
-          await page.screenshot({ path: path.join(r.shots, `${slug}-1440.png`), fullPage: true });
-          await page.setViewportSize({ width: 390, height: 844 });
-          await page.waitForTimeout(150);
-          await page.screenshot({ path: path.join(r.shots, `${slug}-390.png`), fullPage: true });
-        }
-      }
-      console.log(`axe | ${summary.join(", ")}`);
-      add(`axe finds no serious or critical issue on ${AXE_SCREENS.length} screens`, fails);
-      await page.setViewportSize({ width: 1440, height: 900 });
-    }
-    await ctx.close();
-
-    // Signed-out screens: axe on sign-in and the Editor's no-access screen; screenshots.
-    if (engine === "chromium") {
-      const c2 = await watched(browser, w);
-      const p2 = await c2.newPage();
-      await p2.goto(`${web}/admin/sign-in`, { timeout: T });
-      await h1(p2, "Sign in");
-      const fails = judgeAxe("sign in", await axeRun(p2));
-      if (r.shots) {
-        await p2.screenshot({ path: path.join(r.shots, "sign-in-1440.png"), fullPage: true });
-        await p2.setViewportSize({ width: 390, height: 844 });
-        await p2.screenshot({ path: path.join(r.shots, "sign-in-390.png"), fullPage: true });
-        await p2.setViewportSize({ width: 1440, height: 900 });
-      }
-      await signIn(p2, web, mail("editor"), pw.editor);
-      await p2.goto(`${web}/admin/users`, { timeout: T });
-      await h1(p2, "No access");
-      fails.push(...judgeAxe("no access", await axeRun(p2)));
-      if (r.shots) await p2.screenshot({ path: path.join(r.shots, "no-access-1440.png"), fullPage: true });
-      add("axe finds no serious or critical issue on sign in and no access", fails);
-      await c2.close();
-    }
-
-    // ---------- keyboard only ----------
-    {
-      const kctx = await watched(browser, w);
-      const kp = await kctx.newPage();
-      await kp.goto(`${web}/admin/sign-in`, { timeout: T });
-      await h1(kp, "Sign in");
-      const toEmail = await tabTo(kp, engine, (e) => e.id === "f-email", 10);
-      await kp.keyboard.type(mail("editor"));
-      const toPw = await tabTo(kp, engine, (e) => e.id === "f-password", 3);
-      await kp.keyboard.type(pw.editor);
-      await kp.keyboard.press("Enter");
-      await h1(kp, "Dashboard");
-      add("keyboard sign-in", judgeFocus([...toEmail.stops, ...toPw.stops], toEmail.reached && toPw.reached, "the sign-in fields"));
-
-      // One edit by keyboard: the account name.
-      const toAccount = await tabTo(kp, engine, (e) => e.tag === "a" && e.text === "Account", 80, true);
-      await kp.keyboard.press("Enter");
-      await h1(kp, "Account");
-      const toName = await tabTo(kp, engine, (e) => e.id === "f-name", 20);
-      await kp.keyboard.press("ControlOrMeta+a");
-      await kp.keyboard.type(`Check keyboard ${tag}`);
-      const toSave = await tabTo(kp, engine, (e) => e.tag === "button" && e.text === "Save name", 3);
-      await kp.keyboard.press("Enter");
-      await kp.locator('[role="status"]', { hasText: "Your name is saved." }).waitFor({ timeout: T }).catch(() => undefined);
-      const [me] = await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.email, mail("editor")));
-      add("keyboard edit of the account name", [
-        ...judgeFocus([...toAccount.stops, ...toName.stops, ...toSave.stops], toAccount.reached && toName.reached && toSave.reached, "Account, name and Save"),
-        ...judgeTrue("name saved", me?.name === `Check keyboard ${tag}`, me?.name),
-      ]);
-
-      // Ordering without dragging: Move down on the first label, then Move up to restore.
-      const labels = async () => ((await call(base, "GET", "/api/admin/labels?pageSize=100", { cookie: adminApi })).json.items as Json[]).map((x) => x.id as string);
-      const before = await labels();
-      await kp.goto(`${web}/admin/content/labels`, { timeout: T });
-      await h1(kp, "Labels");
-      await kp.locator("main table").waitFor({ timeout: T });
-      const first = before[0]!;
-      const toDown = await tabTo(kp, engine, (e) => e.id === `move-down-${first}`, 40);
-      await kp.keyboard.press("Enter");
-      await kp.locator('[role="status"]', { hasText: "moved to position 2" }).waitFor({ timeout: T }).catch(() => undefined);
-      await kp.waitForTimeout(500);
-      const moved = await labels();
-      const focusKept = await kp.evaluate((id) => document.activeElement?.id === `move-down-${id}`, first);
-      const toUp = await tabTo(kp, engine, (e) => e.id === `move-up-${first}`, 6, true);
-      await kp.keyboard.press("Enter");
-      await kp.waitForTimeout(500);
-      const restored = await labels();
-      add("keyboard ordering moves a label and moves it back", [
-        ...judgeFocus([...toDown.stops, ...toUp.stops], toDown.reached && toUp.reached, "Move down and Move up"),
-        ...judgeOrder(before, moved, first, 1),
-        ...judgeTrue("focus stays on the Move down button of the moved row", focusKept),
-        ...judgeOrder(moved, restored, first, -1),
-      ]);
-      await kctx.close();
-    }
-  } catch (e) {
-    // Where each open page stood when the run stopped, with a screenshot, for the developer.
-    const dir = r.failDir ?? os.tmpdir();
-    let n = 0;
-    for (const p of browser.contexts().flatMap((c) => c.pages())) {
-      const file = path.join(dir, `stopped-${engine}-${++n}.png`);
-      await p.screenshot({ path: file }).catch(() => undefined);
-      console.log(`STOPPED | ${engine} | page ${n} at ${p.url()} | ${file}`);
-    }
-    throw e;
-  } finally {
-    await browser.close();
-    // Clean-up through the API and the database, then the console and CSP verdict for the whole engine run.
+  // Registered before the first row exists; runs at the end, on an error and on a stop signal (last added runs first).
+  const clean = new Cleanup();
+  clean.add("accounts", async () => {
+    if (created.users.length) await db.delete(schema.users).where(inArray(schema.users.id, created.users));
+    await db.delete(schema.users).where(like(schema.users.email, accountPattern("ui", tag)));
+  });
+  // Rows the run made but had not recorded when it stopped, found by the run's names.
+  clean.add("rows by run name", async () => {
+    const cases = await db.selectDistinct({ id: schema.caseStudyTranslations.caseStudyId }).from(schema.caseStudyTranslations).where(like(schema.caseStudyTranslations.slug, `check-ui-${tag}%`));
+    if (cases.length) await db.delete(schema.caseStudies).where(inArray(schema.caseStudies.id, cases.map((c) => c.id)));
+    await db.delete(schema.media).where(eq(schema.media.originalFilename, `check-ui-${tag}.png`));
+    await db.delete(schema.redirects).where(like(schema.redirects.fromPath, `/check-ui-${tag}%`));
+  });
+  clean.add("rows made through the API", async () => {
+    if (!adminApi) return;
     if (svcItem && svcBefore) {
       const cur = (await call(base, "GET", `/api/admin/services/${svcItem.id}`, { cookie: adminApi })).json;
       const body: Json = { ...svcBefore, version: cur.version };
@@ -708,12 +375,385 @@ async function engineRun(r: Run): Promise<void> {
       if (put.status !== 200) console.log(`WARN | ${engine} | service not restored: ${put.status} ${put.text.slice(0, 200)}`);
       if (cur.status !== "published") await call(base, "POST", `/api/admin/services/${svcItem.id}/publish`, { json: { version: put.json?.version ?? cur.version }, cookie: adminApi });
     }
-    for (const id of created.cases) await call(base, "DELETE", `/api/admin/case-studies/${id}`, { cookie: adminApi });
-    for (const id of created.media) await call(base, "DELETE", `/api/admin/media/${id}`, { cookie: adminApi });
-    for (const id of created.redirects) await call(base, "DELETE", `/api/admin/redirects/${id}`, { cookie: adminApi });
+    // Through the API (media files go too); straight from the table when the API refuses.
+    const remove = async (p: string, fromTable: () => Promise<unknown>) => {
+      const res = await call(base, "DELETE", p, { cookie: adminApi });
+      if (res.status >= 300 && res.status !== 404) {
+        console.log(`WARN | ${engine} | DELETE ${p} answered ${res.status}; row removed from the table`);
+        await fromTable();
+      }
+    };
+    for (const id of created.cases) await remove(`/api/admin/case-studies/${id}`, () => db.delete(schema.caseStudies).where(eq(schema.caseStudies.id, id)));
+    for (const id of created.media) await remove(`/api/admin/media/${id}`, () => db.delete(schema.media).where(eq(schema.media.id, id)));
+    for (const id of created.redirects) await remove(`/api/admin/redirects/${id}`, () => db.delete(schema.redirects).where(eq(schema.redirects.id, id)));
     await call(base, "POST", "/api/auth/logout", { cookie: adminApi });
-    if (created.users.length) await db.delete(schema.users).where(inArray(schema.users.id, created.users));
-    await db.delete(schema.users).where(like(schema.users.email, `check-ui-${tag}-%`));
+  });
+  clean.add("browser", async () => {
+    await openBrowser?.close();
+    // A save the page sent just before has time to finish on the server.
+    await new Promise((r) => setTimeout(r, 1000));
+  });
+
+  const mkUser = async (who: string, role: "admin" | "editor", password: string) => {
+    const passwordHash = await hashPassword(password);
+    assertRunning("account");
+    const [u] = await track(() => db.insert(schema.users).values({ email: mail(who), name: `Check ${who}`, role, status: "active", passwordHash, passwordChangedAt: new Date() }).returning({ id: schema.users.id }));
+    created.users.push(u!.id);
+    return u!.id;
+  };
+  try {
+    await mkUser("admin", "admin", pw.admin);
+    await mkUser("editor", "editor", pw.editor);
+    adminApi = await apiLogin(base, mail("admin"), pw.admin);
+
+    // The service the Editor edits, and its record to restore at the end.
+    const services = await call(base, "GET", "/api/admin/services?pageSize=100", { cookie: adminApi });
+    svcItem = (services.json?.items as Json[] | undefined)?.find((i) => i.status === "published" && i.translations?.en?.isPublished && i.translations?.nl?.isPublished) ?? null;
+    svcBefore = svcItem ? (await call(base, "GET", `/api/admin/services/${svcItem.id}`, { cookie: adminApi })).json : null;
+
+    assertRunning("browser");
+    const browser = await launch(engine);
+    openBrowser = browser;
+    try {
+      // ---------- sign in and out ----------
+      {
+        const ctx = await watched(browser, w);
+        const page = await ctx.newPage();
+        await page.goto(`${web}/admin/content/posts`, { timeout: T });
+        await h1(page, "Sign in");
+        const redirected = page.url().includes("/admin/sign-in?next=");
+        await page.fill("#f-email", mail("editor"));
+        await page.fill("#f-password", pw.editor);
+        await page.getByRole("button", { name: "Sign in" }).click();
+        await h1(page, "Blog posts");
+        const inCookies = await ctx.cookies();
+        await page.getByRole("button", { name: "Sign out" }).click();
+        await h1(page, "Sign in");
+        const outCookies = await ctx.cookies();
+        const after = await page.evaluate(() => fetch("/api/auth/me").then((x) => x.status));
+        add("sign in returns to the asked screen, sign out ends the session", [
+          ...judgeTrue("not sent to sign-in with next", redirected, page.url()),
+          ...judgeSessionCookie("in", inCookies as CookieView[]),
+          ...judgeSessionCookie("out", outCookies as CookieView[]),
+          ...judgeTrue("session still valid after sign-out", after === 401, String(after)),
+        ]);
+        await ctx.close();
+      }
+
+      // ---------- Editor ----------
+      {
+        const ctx = await watched(browser, w);
+        const page = await ctx.newPage();
+        await signIn(page, web, mail("editor"), pw.editor);
+        add("Editor sees no Admin-only navigation", judgeNav("editor", await navLinks(page)));
+        await page.goto(`${web}/admin/users`, { timeout: T });
+        await h1(page, "No access");
+        const usersShown = await page.locator("text=Invite a user").count();
+        await page.goto(`${web}/admin/settings`, { timeout: T });
+        await h1(page, "No access");
+        add("a forced Admin URL shows the no-access screen", judgeTrue("the users screen rendered for an Editor", usersShown === 0));
+
+        if (!svcItem || !svcBefore) add("Editor edits a service in both languages and publishes it", ["no published bilingual service to edit"]);
+        else {
+          const marker = `Check ${tag}`;
+          const en = itemPath("service", "en", svcBefore.translations.en.slug);
+          const nl = itemPath("service", "nl", svcBefore.translations.nl.slug);
+          await page.goto(`${web}/admin/`, { timeout: T });
+          await h1(page, "Dashboard");
+          await page.locator('nav[aria-label="Admin"] a', { hasText: "Services" }).click();
+          await h1(page, "Services");
+          await page.locator("main table a", { hasText: String(svcItem.title || svcItem.translations.en.title) }).first().click();
+          await page.locator("#f-en-subtitle").waitFor({ timeout: T });
+          await page.fill("#f-en-subtitle", `${svcBefore.translations.en.subtitle} ${marker} EN`);
+          await page.getByRole("tab", { name: /Dutch/ }).click();
+          await page.fill("#f-nl-subtitle", `${svcBefore.translations.nl.subtitle} ${marker} NL`);
+          await page.getByRole("button", { name: "Save changes" }).click();
+          await page.locator('[role="status"]', { hasText: /^Saved\.$/ }).waitFor({ timeout: T });
+          const liveEn = await call(base, "GET", en);
+          const liveNl = await call(base, "GET", nl);
+          await page.getByRole("button", { name: "Unpublish" }).click();
+          await page.locator('[role="status"]', { hasText: "Unpublished" }).waitFor({ timeout: T });
+          const offEn = await call(base, "GET", en);
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
+          await page.locator('[role="status"]', { hasText: /^Published\.$/ }).waitFor({ timeout: T });
+          const backEn = await call(base, "GET", en);
+          const backNl = await call(base, "GET", nl);
+          add("Editor edits a service in both languages and publishes it", [
+            ...judgeMarker("English page after save", liveEn, `${marker} EN`, true),
+            ...judgeMarker("Dutch page after save", liveNl, `${marker} NL`, true),
+            ...judgeMarker("English page after unpublish", offEn, marker, false, 404),
+            ...judgeMarker("English page after publish", backEn, `${marker} EN`, true),
+            ...judgeMarker("Dutch page after publish", backNl, `${marker} NL`, true),
+          ]);
+        }
+        await ctx.close();
+      }
+
+      // ---------- Admin ----------
+      const ctx = await watched(browser, w);
+      const page = await ctx.newPage();
+      await signIn(page, web, mail("admin"), pw.admin);
+      add("Admin sees the Admin navigation", judgeNav("admin", await navLinks(page)));
+
+      // Invite: the link from the server log opens the accept screen and creates the account.
+      {
+        await page.locator('nav[aria-label="Admin"] a', { hasText: "Users" }).click();
+        await h1(page, "Users");
+        await page.getByRole("button", { name: "Invite a user" }).click();
+        const off = statSync(r.log).size;
+        await page.fill("#f-email", mail("invitee"));
+        await page.fill("#f-name", "Check invitee");
+        await page.getByRole("button", { name: "Send invitation" }).click();
+        await page.locator('[role="status"]', { hasText: "is invited." }).waitFor({ timeout: T });
+        const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, mail("invitee")));
+        if (u) created.users.push(u.id);
+        let link: string | null = null;
+        for (let i = 0; i < 20 && !link; i++) {
+          link = u ? linkFromLog(r.log, off, u.id, "invite") : null;
+          if (!link) await new Promise((s) => setTimeout(s, 250));
+        }
+        const fail: string[] = judgeTrue("invite link in the server log", Boolean(link));
+        if (link) {
+          const ictx = await watched(browser, w);
+          const ip = await ictx.newPage();
+          await ip.goto(link.replace(/^https?:\/\/[^/]+/, web), { timeout: T });
+          await h1(ip, "Accept your invitation");
+          await ip.fill("#f-name", "Check invitee");
+          await ip.fill("#f-password", pw.invitee);
+          await ip.fill("#f-confirm", pw.invitee);
+          await ip.getByRole("button", { name: "Create my account" }).click();
+          await h1(ip, "Dashboard");
+          const me: Json = await ip.evaluate(() => fetch("/api/auth/me").then((x) => x.json()));
+          fail.push(...judgeTrue("the invitee is signed in as an Editor", me?.email === mail("invitee") && me?.role === "editor", JSON.stringify(me)));
+          await ictx.close();
+        }
+        add("Admin invites a user who accepts from the logged link", fail);
+      }
+
+      // Upload with alt text in both languages.
+      const file = `check-ui-${tag}.png`;
+      let mediaId: string | null = null;
+      {
+        const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: { r: randomBytes(1)[0]!, g: 90, b: 160 } } }).png().toBuffer();
+        await page.locator('nav[aria-label="Admin"] a', { hasText: "Media library" }).click();
+        await h1(page, "Media library");
+        await page.getByRole("button", { name: "Upload image" }).click();
+        await page.setInputFiles("#f-file", { name: file, mimeType: "image/png", buffer: png });
+        await page.fill("#f-altEn", `Check image ${tag}`);
+        await page.fill("#f-altNl", `Controlebeeld ${tag}`);
+        await page.getByRole("button", { name: "Upload", exact: true }).click();
+        await h1(page, file);
+        mediaId = page.url().split("/").pop() ?? null;
+        if (mediaId) created.media.push(mediaId);
+        const m = mediaId ? (await call(base, "GET", `/api/admin/media/${mediaId}`, { cookie: adminApi })).json : null;
+        add("Admin uploads an image with alt text in both languages", [
+          ...judgeTrue("media item stored", Boolean(m?.id)),
+          ...judgeTrue("English alt text stored", m?.altEn === `Check image ${tag}`, m?.altEn),
+          ...judgeTrue("Dutch alt text stored", m?.altNl === `Controlebeeld ${tag}`, m?.altNl),
+        ]);
+      }
+
+      // Case study: a draft (made through the API from a published one) gets the image attached, is previewed, published.
+      {
+        const list = await call(base, "GET", "/api/admin/case-studies?pageSize=100", { cookie: adminApi });
+        const src = (list.json?.items as Json[]).find((i) => i.status === "published");
+        const full = (await call(base, "GET", `/api/admin/case-studies/${src.id}`, { cookie: adminApi })).json;
+        const title = `Check case ${tag}`;
+        const slugs = { en: `check-ui-${tag}`, nl: `check-ui-${tag}-nl` };
+        const body: Json = { ...full, clientName: `Check client ${tag}`, showOnHome: false };
+        for (const k of ["id", "status", "sortOrder", "createdAt", "updatedAt", "createdBy", "updatedBy", "version"]) delete body[k];
+        for (const l of ["en", "nl"] as const) {
+          const { isPublished: _p, ...tr } = full.translations[l];
+          body.translations[l] = { ...tr, slug: slugs[l], title: `${title} ${l}`, cardTitle: `${title} ${l}` };
+        }
+        const made = await call(base, "POST", "/api/admin/case-studies", { json: body, cookie: adminApi });
+        const fail: string[] = judgeTrue("draft case study created", made.status === 201, `${made.status} ${made.text.slice(0, 200)}`);
+        if (made.status === 201) {
+          const id = made.json.id as string;
+          created.cases.push(id);
+          const pathEn = itemPath("caseStudy", "en", slugs.en);
+          await page.goto(`${web}/admin/content/case-studies/${id}`, { timeout: T });
+          await page.locator("#f-cardMediaId").waitFor({ timeout: T });
+          await page.locator("#f-cardMediaId").click();
+          const dialog = page.locator("dialog[open]");
+          await dialog.getByLabel("Search by file name or alt text").fill(file);
+          await dialog.locator("button", { hasText: file }).first().click();
+          await page.locator("dialog[open]").waitFor({ state: "detached", timeout: T });
+          await page.getByRole("button", { name: "Save changes" }).click();
+          await page.locator('[role="status"]', { hasText: /^Saved\.$/ }).waitFor({ timeout: T });
+          const stored = (await call(base, "GET", `/api/admin/case-studies/${id}`, { cookie: adminApi })).json;
+          fail.push(...judgeTrue("the uploaded image is the card image", stored?.cardMediaId === mediaId, stored?.cardMediaId));
+
+          // Preview of the draft: signed in through the edit screen link, anonymous through plain HTTP.
+          const href = (await page.getByRole("link", { name: /Preview English/ }).getAttribute("href")) ?? "";
+          fail.push(...judgeTrue("the edit screen links the preview", href === `${pathEn}?preview=1`, href));
+          const pp = await ctx.newPage();
+          const resp = await pp.goto(web + href, { timeout: T });
+          const signedIn = { status: resp?.status() ?? 0, text: await pp.content(), headers: (await resp?.allHeaders()) ?? {} };
+          await pp.close();
+          const anon = await call(base, "GET", `${pathEn}?preview=1`);
+          add("preview shows the draft only with a session", judgePreview(signedIn, anon, `${title} en`));
+
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
+          await page.locator('[role="status"]', { hasText: /^Published\.$/ }).waitFor({ timeout: T });
+          const live = await call(base, "GET", pathEn);
+          const overview = await call(base, "GET", "/case-studies/");
+          const media = mediaId ? (await call(base, "GET", `/api/admin/media/${mediaId}`, { cookie: adminApi })).json : null;
+          const urls: string[] = media ? [media.url, ...media.variants.map((v: Json) => v.url)].map((u: string) => new URL(u, base).pathname) : [];
+          fail.push(...judgeMarker("published case study page", live, `${title} en`, true));
+          fail.push(...judgeTrue("the attached image is on the case studies overview", urls.some((u) => overview.text.includes(u)), urls[0]));
+        }
+        add("Admin attaches the image and publishes a case study", fail);
+      }
+
+      // Redirect created in the screen and followed in one hop.
+      {
+        const from = `/check-ui-${tag}-old/`;
+        await page.goto(`${web}/admin/redirects`, { timeout: T });
+        await h1(page, "Redirects");
+        await page.getByRole("button", { name: "New redirect" }).click();
+        await page.fill("#f-fromPath", from);
+        await page.fill("#f-toPath", "/contact/");
+        await page.locator("dialog[open]").getByRole("button", { name: "Save" }).click();
+        await page.locator('[role="status"]', { hasText: `Saved: ${from}` }).waitFor({ timeout: T });
+        const rows = await db.select({ id: schema.redirects.id }).from(schema.redirects).where(eq(schema.redirects.fromPath, from));
+        created.redirects.push(...rows.map((x) => x.id));
+        const first = await call(base, "GET", from);
+        const second = await call(base, "GET", String(first.headers.location ?? "/missing/").replace(/^https?:\/\/[^/]+/, ""));
+        await page.fill('input[placeholder="/old-page/"]', from);
+        await page.getByRole("button", { name: "Test", exact: true }).click();
+        const tool = page.locator('[role="status"]', { hasText: "301 redirect to /contact/" });
+        await tool.waitFor({ timeout: T });
+        add("Admin creates a redirect that answers in one hop", judgeOneHop(first, "/contact/", second));
+      }
+
+      // Submissions export downloads a CSV.
+      {
+        await page.goto(`${web}/admin/submissions`, { timeout: T });
+        await h1(page, "Submissions");
+        const [dl] = await Promise.all([page.waitForEvent("download", { timeout: T }), page.getByRole("link", { name: "Export CSV" }).click()]);
+        const p = await dl.path();
+        add("Admin exports submissions as CSV", judgeCsvFile(dl.suggestedFilename(), p ? readFileSync(p, "utf8") : ""));
+      }
+
+      // axe and screenshots (Chromium) on each main screen.
+      if (engine === "chromium") {
+        const fails: string[] = [];
+        const summary: string[] = [];
+        for (const [name, route] of AXE_SCREENS) {
+          const url = route === "SERVICE" ? `/admin/content/services/${svcItem?.id}` : route === "MEDIA" ? `/admin/media/${mediaId}` : route;
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await page.goto(web + url, { timeout: T });
+          await page.locator("h1").first().waitFor({ timeout: T });
+          await page.waitForLoadState("networkidle", { timeout: T }).catch(() => undefined);
+          const res = await axeRun(page);
+          fails.push(...judgeAxe(name, res));
+          summary.push(`${name} ${res.violations.length}v/${res.passes.length}p`);
+          if (r.shots) {
+            const slug = name.replace(/\s+/g, "-");
+            await page.screenshot({ path: path.join(r.shots, `${slug}-1440.png`), fullPage: true });
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.waitForTimeout(150);
+            await page.screenshot({ path: path.join(r.shots, `${slug}-390.png`), fullPage: true });
+          }
+        }
+        console.log(`axe | ${summary.join(", ")}`);
+        add(`axe finds no serious or critical issue on ${AXE_SCREENS.length} screens`, fails);
+        await page.setViewportSize({ width: 1440, height: 900 });
+      }
+      await ctx.close();
+
+      // Signed-out screens: axe on sign-in and the Editor's no-access screen; screenshots.
+      if (engine === "chromium") {
+        const c2 = await watched(browser, w);
+        const p2 = await c2.newPage();
+        await p2.goto(`${web}/admin/sign-in`, { timeout: T });
+        await h1(p2, "Sign in");
+        const fails = judgeAxe("sign in", await axeRun(p2));
+        if (r.shots) {
+          await p2.screenshot({ path: path.join(r.shots, "sign-in-1440.png"), fullPage: true });
+          await p2.setViewportSize({ width: 390, height: 844 });
+          await p2.screenshot({ path: path.join(r.shots, "sign-in-390.png"), fullPage: true });
+          await p2.setViewportSize({ width: 1440, height: 900 });
+        }
+        await signIn(p2, web, mail("editor"), pw.editor);
+        await p2.goto(`${web}/admin/users`, { timeout: T });
+        await h1(p2, "No access");
+        fails.push(...judgeAxe("no access", await axeRun(p2)));
+        if (r.shots) await p2.screenshot({ path: path.join(r.shots, "no-access-1440.png"), fullPage: true });
+        add("axe finds no serious or critical issue on sign in and no access", fails);
+        await c2.close();
+      }
+
+      // ---------- keyboard only ----------
+      {
+        const kctx = await watched(browser, w);
+        const kp = await kctx.newPage();
+        await kp.goto(`${web}/admin/sign-in`, { timeout: T });
+        await h1(kp, "Sign in");
+        const toEmail = await tabTo(kp, engine, (e) => e.id === "f-email", 10);
+        await kp.keyboard.type(mail("editor"));
+        const toPw = await tabTo(kp, engine, (e) => e.id === "f-password", 3);
+        await kp.keyboard.type(pw.editor);
+        await kp.keyboard.press("Enter");
+        await h1(kp, "Dashboard");
+        add("keyboard sign-in", judgeFocus([...toEmail.stops, ...toPw.stops], toEmail.reached && toPw.reached, "the sign-in fields"));
+
+        // One edit by keyboard: the account name.
+        const toAccount = await tabTo(kp, engine, (e) => e.tag === "a" && e.text === "Account", 80, true);
+        await kp.keyboard.press("Enter");
+        await h1(kp, "Account");
+        const toName = await tabTo(kp, engine, (e) => e.id === "f-name", 20);
+        await kp.keyboard.press("ControlOrMeta+a");
+        await kp.keyboard.type(`Check keyboard ${tag}`);
+        const toSave = await tabTo(kp, engine, (e) => e.tag === "button" && e.text === "Save name", 3);
+        await kp.keyboard.press("Enter");
+        await kp.locator('[role="status"]', { hasText: "Your name is saved." }).waitFor({ timeout: T }).catch(() => undefined);
+        const [me] = await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.email, mail("editor")));
+        add("keyboard edit of the account name", [
+          ...judgeFocus([...toAccount.stops, ...toName.stops, ...toSave.stops], toAccount.reached && toName.reached && toSave.reached, "Account, name and Save"),
+          ...judgeTrue("name saved", me?.name === `Check keyboard ${tag}`, me?.name),
+        ]);
+
+        // Ordering without dragging: Move down on the first label, then Move up to restore.
+        const labels = async () => ((await call(base, "GET", "/api/admin/labels?pageSize=100", { cookie: adminApi })).json.items as Json[]).map((x) => x.id as string);
+        const before = await labels();
+        await kp.goto(`${web}/admin/content/labels`, { timeout: T });
+        await h1(kp, "Labels");
+        await kp.locator("main table").waitFor({ timeout: T });
+        const first = before[0]!;
+        const toDown = await tabTo(kp, engine, (e) => e.id === `move-down-${first}`, 40);
+        await kp.keyboard.press("Enter");
+        await kp.locator('[role="status"]', { hasText: "moved to position 2" }).waitFor({ timeout: T }).catch(() => undefined);
+        await kp.waitForTimeout(500);
+        const moved = await labels();
+        const focusKept = await kp.evaluate((id) => document.activeElement?.id === `move-down-${id}`, first);
+        const toUp = await tabTo(kp, engine, (e) => e.id === `move-up-${first}`, 6, true);
+        await kp.keyboard.press("Enter");
+        await kp.waitForTimeout(500);
+        const restored = await labels();
+        add("keyboard ordering moves a label and moves it back", [
+          ...judgeFocus([...toDown.stops, ...toUp.stops], toDown.reached && toUp.reached, "Move down and Move up"),
+          ...judgeOrder(before, moved, first, 1),
+          ...judgeTrue("focus stays on the Move down button of the moved row", focusKept),
+          ...judgeOrder(moved, restored, first, -1),
+        ]);
+        await kctx.close();
+      }
+    } catch (e) {
+      // Where each open page stood when the run stopped, with a screenshot, for the developer.
+      const dir = r.failDir ?? os.tmpdir();
+      let n = 0;
+      for (const p of browser.contexts().flatMap((c) => c.pages())) {
+        const file = path.join(dir, `stopped-${engine}-${++n}.png`);
+        await p.screenshot({ path: file }).catch(() => undefined);
+        console.log(`STOPPED | ${engine} | page ${n} at ${p.url()} | ${file}`);
+      }
+      throw e;
+    }
+  } finally {
+    // Clean-up through the API and the database, then the console and CSP verdict for the whole engine run.
+    await clean.run();
   }
   console.log(`network | ${engine} | ${w.network.length} expected 401 lines from /api/auth/me while signed out`);
   add("no console errors and no CSP violations", judgeConsole(w.console, w.csp));
@@ -819,9 +859,18 @@ async function main(): Promise<number> {
     return 2;
   }
   if (args.includes("--self-test")) return selfTest(base, engines);
+  installStopHandlers();
+  await sweepLeftovers();
   if (shots) mkdirSync(shots, { recursive: true });
   const frontUrl = opt("--front")?.replace(/\/$/, "");
   const front = frontUrl ? startFront(frontUrl, base) : null;
+  // The front's key folder goes on every exit path.
+  const frontClean = new Cleanup();
+  if (front) frontClean.add("TLS front", async () => {
+    front.server.closeAllConnections();
+    front.server.close();
+    rmSync(front.dir, { recursive: true, force: true });
+  });
   const web = frontUrl ?? base;
   ORIGIN = web;
   console.log(`browsers use ${web}${front ? ` (TLS front to ${base})` : ""}`);
@@ -829,6 +878,7 @@ async function main(): Promise<number> {
   const cases: Case[] = [];
   const results: string[] = [];
   for (const engine of engines) {
+    if (isStopping()) break;
     const before = cases.length;
     try {
       await engineRun({ base, web, log: log!, run, engine, shots: engine === "chromium" ? shots : undefined, failDir: shots, cases });
@@ -842,23 +892,22 @@ async function main(): Promise<number> {
     const verdict = mine.length !== declared ? `FAIL | ${mine.length} cases ran, declared ${declared}` : failed ? `FAIL | ${failed} of ${declared} cases` : `PASS | ${declared} of ${declared} cases`;
     results.push(`${engine} ${verdict}`);
   }
-  if (front) {
-    front.server.closeAllConnections();
-    front.server.close();
-    rmSync(front.dir, { recursive: true, force: true });
-  }
+  await frontClean.run();
   for (const line of results) console.log(`ENGINE ${line}`);
   const bad = results.filter((l) => l.includes(" FAIL ")).length;
   console.log(bad ? `RESULT FAIL | ${bad} of ${engines.length} engines` : `RESULT PASS | ${engines.length} of ${engines.length} engines`);
   return bad ? 1 : 0;
 }
 
+// After a stop signal the signal handler finishes the clean-up and sets the exit code.
 main()
   .then(async (code) => {
+    if (isStopping()) return;
     await closeDb();
     process.exit(code);
   })
   .catch(async (e: unknown) => {
+    if (isStopping()) return;
     console.log(`ERROR | ${(e as Error).stack ?? (e as Error).message}`);
     await closeDb();
     process.exit(2);

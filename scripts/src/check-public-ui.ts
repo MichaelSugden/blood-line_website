@@ -2,7 +2,7 @@
 // click events, the menu drawer by keyboard, the language switch name (axe) and image aspect ratios, in Chromium,
 // WebKit and Gecko, against two running production builds.
 // Usage: tsx src/check-public-ui.ts <base-url> --gtm <url> [--engines chromium,webkit,firefox]
-//        tsx src/check-public-ui.ts <base-url> --self-test [--engines ...]
+//        tsx src/check-public-ui.ts <base-url> --gtm <url> --self-test [--engines ...]
 // <base-url>: a server with SITE_INDEXABLE unset (GTM off). --gtm: a server with SITE_INDEXABLE=true and a test
 // GTM_ID (GTM-TEST000). No request ever reaches Google: every Google host is routed to a local stub gtm.js that only
 // records its loads and the data layer, and a run fails if any Google request is answered by anything else. Both
@@ -34,6 +34,36 @@ const STUB_HEADER = "x-bl-stub";
 const STUB_JS =
   "(function(){var w=window;w.__blStubLoads=(w.__blStubLoads||0)+1;var d=w.dataLayer=w.dataLayer||[];" +
   "w.__blStubSeen=d.slice();var p=d.push;d.push=function(){for(var i=0;i<arguments.length;i++)w.__blStubSeen.push(arguments[i]);return p.apply(d,arguments)};})();";
+
+// Requests a GA4 tag sends with Google Signals on, beside its standard collect calls (QA2-m1). The stub container sends
+// them on request; the page CSP must let each one through to the stub.
+export const SIGNALS: { kind: "fetch" | "img"; url: string }[] = [
+  { kind: "fetch", url: "https://region1.google-analytics.com/g/collect?v=2&tid=G-QATEST&en=page_view" },
+  { kind: "fetch", url: "https://region1.analytics.google.com/g/collect?v=2&tid=G-QATEST&en=page_view" },
+  { kind: "fetch", url: "https://stats.g.doubleclick.net/g/collect?v=2&tid=G-QATEST" },
+  { kind: "fetch", url: "https://www.google.com/ccm/collect?tid=G-QATEST" },
+  { kind: "fetch", url: "https://pagead2.googlesyndication.com/ccm/collect?tid=G-QATEST" },
+  { kind: "img", url: "https://stats.g.doubleclick.net/r/collect?v=1&tid=G-QATEST" },
+  { kind: "img", url: "https://www.google.com/ads/ga-audiences?v=1&tid=G-QATEST" },
+  { kind: "img", url: "https://www.google.nl/ads/ga-audiences?v=1&tid=G-QATEST" },
+];
+const SIGNALS_JS =
+  "(function(){" +
+  SIGNALS.map((x) => (x.kind === "img" ? `new Image().src=${JSON.stringify(x.url)};` : `fetch(${JSON.stringify(x.url)},{method:"POST",mode:"no-cors"}).catch(function(){});`)).join("") +
+  "})();";
+const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+// The GTM-on page CSP as shipped in fix round 1 (before QA2-m1), planted by the self-test.
+const ROUND1_CSP = (v: string) =>
+  v
+    .replace(/connect-src [^;]*/, "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com")
+    .replace(/img-src [^;]*/, "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com");
+
+// Every Signals request was answered by the stub (a request the CSP refuses never gets there; Chromium still reports
+// a refused image as a request, so request events do not count) and no CSP violation.
+export function judgeSignals(stubbed: string[], csp: string[]): string[] {
+  const f = SIGNALS.filter((x) => !stubbed.includes(x.url)).map((x) => `${x.kind} not sent (refused by the page): ${x.url}`);
+  return [...f, ...csp.map((v) => `CSP violation: ${v}`)];
+}
 
 // Google traffic of one engine run: every request seen, how many the stub answered, and any answered by the network.
 export type Net = { google: string[]; stubbed: number; leaked: string[]; ids: string[] };
@@ -160,12 +190,15 @@ function chromiumPath(): string | undefined {
 
 const launch = (engine: Engine): Promise<Browser> => ENGINES[engine].launch(engine === "chromium" ? { executablePath: chromiumPath() } : {});
 
-type Ctx = { ctx: BrowserContext; w: Watch; google: string[] };
-// leakTo (self-test only): the first Google request skips the stub and is sent on to this local URL instead.
-async function context(browser: Browser, o: { viewport?: { width: number; height: number }; js?: boolean; consent?: boolean | "old"; origin?: string; xff?: string; leakTo?: string } = {}): Promise<Ctx> {
+type Ctx = { ctx: BrowserContext; w: Watch; google: string[]; stubbed: string[] };
+// signals: the stub container also sends the Signals requests. leakTo and cspRewrite (self-test only): the first Google
+// request skips the stub and goes to this local URL; the page CSP of every document is rewritten.
+type CtxOpts = { viewport?: { width: number; height: number }; js?: boolean; consent?: boolean | "old"; origin?: string; xff?: string; leakTo?: string; signals?: boolean; cspRewrite?: (v: string) => string };
+async function context(browser: Browser, o: CtxOpts = {}): Promise<Ctx> {
   const ctx = await browser.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, javaScriptEnabled: o.js ?? true, extraHTTPHeaders: o.xff ? { "x-forwarded-for": o.xff } : undefined });
   const w: Watch = { console: [], csp: [] };
   const google: string[] = [];
+  const stubbed: string[] = [];
   if (o.js !== false) {
     await ctx.exposeBinding("__blCsp", (_src, v: string) => void w.csp.push(v));
     await ctx.addInitScript(() => {
@@ -190,11 +223,29 @@ async function context(browser: Browser, o: { viewport?: { width: number; height
         return;
       }
       NET.stubbed++;
+      stubbed.push(url);
       const id = /[?&]id=([^&]+)/.exec(url)?.[1];
       if (id) NET.ids.push(decodeURIComponent(id));
-      await route.fulfill({ status: 200, contentType: "application/javascript", headers: { [STUB_HEADER]: "1", "access-control-allow-origin": "*" }, body: /\/gtm\.js/.test(url) ? STUB_JS : "" });
+      const headers = { [STUB_HEADER]: "1", "access-control-allow-origin": "*" };
+      if (route.request().resourceType() === "image") await route.fulfill({ status: 200, contentType: "image/gif", headers, body: GIF });
+      else await route.fulfill({ status: 200, contentType: "application/javascript", headers, body: /\/gtm\.js/.test(url) ? STUB_JS + (o.signals ? SIGNALS_JS : "") : "" });
     },
   );
+  const rewrite = o.cspRewrite;
+  if (rewrite) {
+    await ctx.route(
+      (u) => !GOOGLE.test(u.hostname),
+      async (route) => {
+        if (route.request().resourceType() !== "document") return route.fallback();
+        const r = await route.fetch();
+        const headers = { ...r.headers() };
+        delete headers["content-encoding"];
+        delete headers["content-length"];
+        headers["content-security-policy"] = rewrite(headers["content-security-policy"] ?? "");
+        await route.fulfill({ status: r.status(), headers, body: await r.body() });
+      },
+    );
+  }
   ctx.on("request", (r) => {
     if (!isGoogle(r.url())) return;
     google.push(r.url());
@@ -209,7 +260,7 @@ async function context(browser: Browser, o: { viewport?: { width: number; height
     });
     p.on("pageerror", (e) => w.console.push(`page error: ${e.message}`));
   });
-  return { ctx, w, google };
+  return { ctx, w, google, stubbed };
 }
 
 const settle = (page: Page, ms: number) => page.waitForTimeout(ms);
@@ -301,7 +352,7 @@ async function runEngine(engine: Engine, base: string, gtm: string): Promise<Cas
   const cases: Case[] = [];
   const add = (name: string, fail: string[]) => {
     cases.push({ name: `${engine} | ${name}`, fail });
-    console.log(`${fail.length ? "FAIL" : "ok  "} | ${engine} | ${name}${fail.length ? ` | ${fail.slice(0, 4).join("; ")}` : ""}`);
+    console.log(`${fail.length ? "FAIL" : "ok  "} | ${engine} | ${name}${fail.length ? ` | ${fail.length} failures: ${fail.slice(0, 8).join("; ")}` : ""}`);
   };
   const browser = await launch(engine);
   const gtmOrigin = new URL(gtm).origin;
@@ -480,7 +531,17 @@ async function runEngine(engine: Engine, base: string, gtm: string): Promise<Cas
       await c.ctx.close();
     }
 
-    // 9. Nothing reached Google: every Google request of this engine was answered by the stub (floor: the stub ran).
+    // 9. The Signals and standard GA4 requests of the container pass the page CSP (QA2-m1).
+    {
+      const c = await context(browser, { consent: true, origin: gtmOrigin, signals: true });
+      const page = await c.ctx.newPage();
+      await page.goto(`${gtm}/`, { timeout: T });
+      await settle(page, 2500);
+      add(`GA4 and Signals requests pass the page CSP (${SIGNALS.length} requests, all reach the stub)`, [...judgeSignals(c.stubbed, c.w.csp), ...judgeWatch({ console: c.w.console, csp: [] })]);
+      await c.ctx.close();
+    }
+
+    // 10. Nothing reached Google: every Google request of this engine was answered by the stub (floor: the stub ran).
     const nf = judgeNet(NET);
     if (NET.ids.length < 5) nf.push(`only ${NET.ids.length} container requests reached the stub, expected at least 5`);
     add(`no request reached Google: ${NET.google.length} Google requests, all answered by the local stub`, nf);
@@ -492,7 +553,7 @@ async function runEngine(engine: Engine, base: string, gtm: string): Promise<Cas
 
 // ---------- self-test: planted defects in the real browser, and known-bad inputs for every judge ----------
 
-async function selfTest(engines: Engine[], base: string): Promise<number> {
+async function selfTest(engines: Engine[], base: string, gtm: string): Promise<number> {
   let missed = 0;
   let total = 0;
   const plant = (name: string, fail: string[]) => {
@@ -555,6 +616,22 @@ async function selfTest(engines: Engine[], base: string): Promise<number> {
       await settle(p4, 200);
       plant(`${engine}: one Google request let past the stub`, judgeNet(NET));
       await lk.ctx.close();
+      // Signals requests under the live CSP pass first; under the round 1 CSP planted on the page they must be refused.
+      const gtmOrigin = new URL(gtm).origin;
+      const sig = async (cspRewrite?: (v: string) => string) => {
+        const s = await context(browser, { consent: true, origin: gtmOrigin, signals: true, cspRewrite });
+        const pg = await s.ctx.newPage();
+        await pg.goto(`${gtm}/`, { timeout: T });
+        await settle(pg, 2500);
+        const f = judgeSignals(s.stubbed, s.w.csp);
+        await s.ctx.close();
+        return f;
+      };
+      const live = await sig();
+      if (live.length) throw new Error(`Signals requests did not pass under the live CSP in ${engine}: ${live.slice(0, 3).join("; ")}`);
+      const old = await sig(ROUND1_CSP);
+      const both = old.some((x) => x.includes("stats.g.doubleclick.net")) && old.some((x) => x.includes("www.google.com/ads/ga-audiences"));
+      plant(`${engine}: round 1 CSP refuses the Signals requests`, both ? old : []);
     } finally {
       await browser.close();
     }
@@ -583,7 +660,8 @@ async function selfTest(engines: Engine[], base: string): Promise<number> {
   plant("consent cookie without a time", judgeConsentCookie(encodeURIComponent(JSON.stringify({ v: 1, analytics: true, marketing: false })), true));
   plant("axe did not run", judgeAxe("/", { violations: [], passes: [] }));
   plant("too few images measured", judgeRatios("/", [], 5));
-  const DECLARED = engines.length * 5 + 23;
+  plant("signals: an audience image refused", judgeSignals(SIGNALS.filter((x) => !x.url.includes("ga-audiences")).map((x) => x.url), ["img-src https://www.google.com/ads/ga-audiences"]));
+  const DECLARED = engines.length * 6 + 24;
   if (total !== DECLARED) {
     console.log(`ERROR | ran ${total} known-bad cases, declared ${DECLARED}`);
     return 2;
@@ -602,12 +680,12 @@ async function main(): Promise<number> {
     console.error("usage: tsx src/check-public-ui.ts <base-url> --gtm <url> [--engines chromium,webkit,firefox] [--self-test]");
     return 2;
   }
-  if (args.includes("--self-test")) return selfTest(engines, base);
   const gtm = (args[args.indexOf("--gtm") + 1] ?? "").replace(/\/$/, "");
   if (!args.includes("--gtm") || !/^https?:\/\//.test(gtm)) {
     console.error("--gtm <url> is required: a server with SITE_INDEXABLE=true and a GTM_ID");
     return 2;
   }
+  if (args.includes("--self-test")) return selfTest(engines, base, gtm);
   const all: Case[] = [];
   try {
     for (const e of engines) all.push(...(await runEngine(e, base, gtm)));
@@ -617,7 +695,7 @@ async function main(): Promise<number> {
     const gone = await getDb().delete(schema.contactSubmissions).where(like(schema.contactSubmissions.email, `public-ui-${RUN}-%`)).returning({ id: schema.contactSubmissions.id });
     console.log(`info | removed ${gone.length} contact submissions of run ${RUN}`);
   }
-  const DECLARED = engines.length * 20;
+  const DECLARED = engines.length * 21;
   const failed = all.filter((c) => c.fail.length).length;
   if (all.length !== DECLARED) {
     console.log(`ERROR | ran ${all.length} cases, declared ${DECLARED}`);

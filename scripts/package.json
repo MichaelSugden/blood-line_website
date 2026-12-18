@@ -14,8 +14,8 @@
     "check:redirects": "tsx src/check-redirects.ts",
     "check:contact": "tsx src/check-contact.ts",
     "admin:create": "tsx src/admin-create.ts",
-    "check:admin-api": "tsx src/check-admin-api.ts",
-    "check:admin-ui": "tsx src/check-admin-ui.ts",
+    "check:admin-api": "node --import tsx src/check-admin-api.ts",
+    "check:admin-ui": "node --import tsx src/check-admin-ui.ts",
     "check:launch": "tsx src/check-launch.ts",
     "check:public-ui": "tsx src/check-public-ui.ts"
   },

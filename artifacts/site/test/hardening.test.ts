@@ -38,9 +38,14 @@ test("CSP (QA-M2): nonce scripts, GTM hosts only when enabled, no inline styles 
   const off = siteCsp({ nonce: "abc", gtm: false });
   const on = siteCsp({ nonce: "abc", gtm: true });
   assert.match(off, /script-src 'self' 'nonce-abc';/);
-  assert.doesNotMatch(off, /googletagmanager|google-analytics|unsafe/);
+  assert.doesNotMatch(off, /google|doubleclick|unsafe/);
   assert.match(on, /script-src 'self' 'nonce-abc' https:\/\/www\.googletagmanager\.com;/);
   assert.match(on, /connect-src 'self' https:\/\/\*\.google-analytics\.com/);
+  // Google Signals and audience hits (QA2-m1): the collect host and google.com in connect-src and img-src.
+  for (const d of ["connect-src", "img-src"]) {
+    const v = on.split("; ").find((x) => x.startsWith(`${d} `)) ?? "";
+    for (const host of ["https://*.g.doubleclick.net", "https://*.google.com", "https://*.google.nl"]) assert.ok(v.split(" ").includes(host), `${d} lacks ${host}`);
+  }
   for (const csp of [off, on]) {
     assert.match(csp, /frame-ancestors 'none'/);
     assert.match(csp, /object-src 'none'/);
