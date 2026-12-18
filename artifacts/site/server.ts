@@ -4,7 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ContactFormState } from "@workspace/api-zod";
 import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, proxyHops } from "@workspace/api-server";
-import { fixedCopy, loadServices, siteUrls } from "@workspace/content";
+import compression from "compression";
+import { fixedCopy, loadServices, needsHostFix, redirectDecision, siteUrls } from "@workspace/content";
 import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema } from "@workspace/db";
 import { mailFromEnv } from "@workspace/mail";
 import { createStorage, StorageGuardError } from "@workspace/storage";
@@ -15,8 +16,8 @@ import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import type { ViteDevServer } from "vite";
 import type { RenderContext, RenderResult, SiteEnv } from "./src/entry-server";
+import { ADMIN_CSP, ADMIN_HTML, allowedOrigins } from "./src/server/admin";
 import { robotsTxt, SITEMAP_FILES, sitemapFor, sitemapIndex } from "./src/server/machine";
-import { codeRule, legacyUploadPath, needsHostFix, normalisePath } from "./src/server/redirects";
 
 loadRootEnv();
 
@@ -117,6 +118,8 @@ async function main() {
   const app = express();
   app.disable("x-powered-by");
   app.use(pinoHttp({ logger }));
+  // Public pages are compressed; the API, the admin and media files are not (no secrets next to reflected input).
+  app.use(compression({ filter: (req, res) => !/^\/(?:api|admin|media)(?:\/|$)/.test(req.path ?? "") && compression.filter(req, res) }));
 
   // Non-production header on every response while SITE_INDEXABLE is not true (api-design.md section 2); on production
   // the API and the admin are never indexed (technical SEO section 5).
@@ -125,6 +128,7 @@ async function main() {
     if (!env.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
     else if (/^\/admin(?:\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex, nofollow");
     else if (/^\/api(?:\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex");
+    if (/^\/(?:api|admin)(?:\/|$)/.test(req.path)) res.set({ "X-Frame-Options": "DENY", "Cross-Origin-Resource-Policy": "same-origin" });
     next();
   });
 
@@ -144,32 +148,24 @@ async function main() {
         res.set("Cache-Control", "no-cache");
         res.redirect(status, to);
       };
-      const lookup = normalisePath(path);
-      if (lookup === null) return hostFix ? moved(origin + raw) : next();
-
-      const [row] = await db.select().from(schema.redirects).where(eq(schema.redirects.fromPath, lookup));
-      if (row) {
+      const decision = await redirectDecision(db, path);
+      if (decision.kind === "none") return hostFix ? moved(origin + raw) : next();
+      if (decision.kind === "row") {
         void db
           .update(schema.redirects)
           .set({ hits: sql`${schema.redirects.hits} + 1`, lastHitAt: new Date() })
-          .where(eq(schema.redirects.id, row.id))
+          .where(eq(schema.redirects.id, decision.id))
           .catch((err: unknown) => req.log.warn({ err }, "redirect hit not counted"));
-        if (row.statusCode === 410) return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
-        return moved(origin + row.toPath, row.statusCode);
+        if (decision.status === 410) return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
+        return moved(origin + decision.to, decision.status);
       }
-
-      const rule = codeRule(lookup);
-      if (rule?.kind === "gone") return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
-      if (rule?.kind === "moved") return moved(origin + rule.to);
-      if (rule?.kind === "upload") {
-        // An old upload goes to the same file under /media/ when it was migrated; otherwise it is gone (section 2.3).
-        const media = await db.select({ key: schema.media.storageKey, url: schema.media.legacyUrl }).from(schema.media).where(isNotNull(schema.media.legacyUrl));
-        const hit = media.find((m) => m.url && legacyUploadPath(m.url) === rule.path);
-        if (hit) return moved(`${origin}/media/${hit.key}`);
+      if (decision.kind === "gone") return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
+      if (decision.kind === "moved") return moved(origin + decision.to);
+      if (decision.kind === "upload") {
+        if (decision.to) return moved(origin + decision.to);
         return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
       }
-
-      if (hostFix || lookup !== path) return moved(origin + lookup + query);
+      return moved(origin + decision.to + query);
       next();
     } catch (error) {
       next(error);
@@ -192,7 +188,28 @@ async function main() {
     }
   });
 
-  app.use("/api", createApiRouter());
+  app.use(
+    "/api",
+    createApiRouter({
+      db,
+      secret: secret.secret,
+      hops,
+      logger,
+      mail,
+      storage,
+      contact,
+      siteUrl: env.siteUrl,
+      allowedOrigins: allowedOrigins(env.siteUrl, process.env, isProd, port),
+    }),
+  );
+
+  // Admin app placeholder (part B builds the app): every /admin path, never cached, never indexed, own CSP.
+  app.get(["/admin", "/admin/*rest"], (_req: Request, res: Response) => {
+    res
+      .status(200)
+      .set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": ADMIN_CSP, "X-Robots-Tag": "noindex, nofollow" })
+      .send(ADMIN_HTML);
+  });
 
   // Media by content addressed key (stack-decision.md section 5): year-long immutable cache, 404 for unknown keys.
   app.get("/media/*key", async (req: Request, res: Response, next: NextFunction) => {

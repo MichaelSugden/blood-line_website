@@ -57,3 +57,6 @@ export async function processImage(bytes: Uint8Array): Promise<ProcessedImage> {
   variants.push({ width: largest, format: fallback, bytes: new Uint8Array(fbBytes) });
   return { kind: "image", mimeType: type.mime, ext: type.ext, sha256: hash, width: meta.width, height: meta.height, variants };
 }
+
+export * from "./sniff";
+export * from "./svg";

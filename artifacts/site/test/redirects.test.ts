@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { codeRule, legacyUploadPath, needsHostFix, normalisePath } from "../src/server/redirects";
+import { codeRule, legacyUploadPath, needsHostFix, normalisePath } from "@workspace/content";
 
 test("normaliser: lowercase and trailing slash, files and system paths keep their form", () => {
   assert.equal(normalisePath("/Why-Us"), "/why-us/");

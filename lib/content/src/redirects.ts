@@ -1,7 +1,9 @@
+import { type Database, schema } from "@workspace/db";
 import { FIXED_PATHS, LOCALES } from "@workspace/i18n";
+import { eq, isNotNull } from "drizzle-orm";
 
-// URL normalisation and code-level redirect rules (technical SEO sections 1, 2.1 and 2.3). Pure functions; the server
-// adds the database lookups and answers with at most one redirect per request.
+// URL normalisation and code-level redirect rules (technical SEO sections 1, 2.1 and 2.3), and the one decision the site
+// server and the admin's redirect test both use. The server answers with at most one redirect per request.
 
 // Paths the normaliser never touches: build files, fonts, design images, media keys, the API and the admin.
 const UNTOUCHED = /^\/(?:assets|fonts|design|media|api|admin)(?:\/|$)/;
@@ -51,4 +53,32 @@ export function needsHostFix(siteUrl: string, host: string | undefined, forwarde
   // The proxy appends its own entry, so the last one is the one it set.
   const proto = forwardedProto?.split(",").at(-1)?.trim().toLowerCase();
   return canonical.protocol === "https:" && proto === "http";
+}
+
+export type RedirectDecision =
+  | { kind: "row"; id: string; status: 301 | 302 | 410; to: string }
+  | { kind: "gone" }
+  | { kind: "moved"; to: string }
+  | { kind: "upload"; to: string | null }
+  | { kind: "canonical"; to: string }
+  | { kind: "none" };
+
+// What the site does with a request path before routing (technical SEO section 2.1): table row, code rule, canonical
+// form. Shared by the site middleware and the admin's redirect test, so the two cannot disagree.
+export async function redirectDecision(db: Database, path: string): Promise<RedirectDecision> {
+  const lookup = normalisePath(path);
+  if (lookup === null) return { kind: "none" };
+  const [row] = await db.select().from(schema.redirects).where(eq(schema.redirects.fromPath, lookup));
+  if (row) return { kind: "row", id: row.id, status: row.statusCode as 301 | 302 | 410, to: row.toPath };
+  const rule = codeRule(lookup);
+  if (rule?.kind === "gone") return { kind: "gone" };
+  if (rule?.kind === "moved") return { kind: "moved", to: rule.to };
+  if (rule?.kind === "upload") {
+    // An old upload goes to the same file under /media/ when it was migrated; otherwise it is gone (section 2.3).
+    const media = await db.select({ key: schema.media.storageKey, url: schema.media.legacyUrl }).from(schema.media).where(isNotNull(schema.media.legacyUrl));
+    const hit = media.find((m) => m.url && legacyUploadPath(m.url) === rule.path);
+    return { kind: "upload", to: hit ? `/media/${hit.key}` : null };
+  }
+  if (lookup !== path) return { kind: "canonical", to: lookup };
+  return { kind: "none" };
 }

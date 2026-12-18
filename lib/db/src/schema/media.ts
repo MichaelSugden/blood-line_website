@@ -28,6 +28,8 @@ export const media = pgTable(
     focalX: real("focal_x"),
     focalY: real("focal_y"),
     isDecorative: boolean("is_decorative").notNull().default(false),
+    // Optimistic lock for alt text and focus edits in the admin (api-design.md 5.2).
+    version: integer("version").notNull().default(1),
     legacyWpId: integer("legacy_wp_id").unique(),
     legacyUrl: text("legacy_url"),
     createdBy: createdBy(),

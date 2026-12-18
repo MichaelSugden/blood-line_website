@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@xmldom/xmldom": "catalog:",
     "sharp": "catalog:"
   },
   "devDependencies": {

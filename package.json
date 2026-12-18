@@ -23,7 +23,9 @@
     "check:site": "node \"$npm_execpath\" --filter @workspace/scripts run check:site",
     "check:redirects": "node \"$npm_execpath\" --filter @workspace/scripts run check:redirects",
     "check:contact": "node \"$npm_execpath\" --filter @workspace/scripts run check:contact",
-    "design-assets": "node \"$npm_execpath\" --filter @workspace/scripts run design-assets"
+    "design-assets": "node \"$npm_execpath\" --filter @workspace/scripts run design-assets",
+    "admin:create": "node \"$npm_execpath\" --filter @workspace/scripts run admin:create",
+    "check:admin-api": "node \"$npm_execpath\" --filter @workspace/scripts run check:admin-api"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",

@@ -487,7 +487,7 @@ export async function seedContent(db: Db, storage: Storage, copies: CopyContent[
     sameAs: settingsSeed.sameAs,
     defaultOgMediaId: null,
     contactRecipients: settingsSeed.contactRecipients,
-  });
+  }, { locked: editedInAdmin });
 
   // Redirects: the 301 rows of the SEO table (keep rows are live pages, not redirects).
   for (const r of redirectsSeed.rows) {

@@ -8,7 +8,9 @@
     "design-assets": "tsx src/design-assets.ts",
     "check:site": "tsx src/check-site.ts",
     "check:redirects": "tsx src/check-redirects.ts",
-    "check:contact": "tsx src/check-contact.ts"
+    "check:contact": "tsx src/check-contact.ts",
+    "admin:create": "tsx src/admin-create.ts",
+    "check:admin-api": "tsx src/check-admin-api.ts"
   },
   "dependencies": {
     "@workspace/api-server": "workspace:*",
@@ -20,10 +22,12 @@
     "@workspace/mail": "workspace:*",
     "@workspace/storage": "workspace:*",
     "drizzle-orm": "catalog:",
-    "sharp": "catalog:"
+    "sharp": "catalog:",
+    "express": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "tsx": "catalog:"
+    "tsx": "catalog:",
+    "@types/express": "catalog:"
   }
 }

@@ -73,6 +73,9 @@ Site settings read from the environment:
 | `APP_SECRET=<server's> corepack pnpm check:contact <url>` | Contact form against a running site (38 cases): form pages and `?service=`, valid posts in both languages (one row, 303 to the thank-you page, notification sent), refused posts (422 with linked errors and kept values, bad or missing token 400, too fast 400, honeypot answered like a success with nothing stored, repeated or unknown fields 400, JSON body 415), JSON callers, the rate limit (6th post in 10 minutes 429), hostile display names, and the notification job in the check's own process with the log provider and a fake Resend server it starts (success from the returned id, 200 without an id, 500 retried on the backoff steps then `failed`). Needs the server's `APP_SECRET` and `DATABASE_URL`; deletes the rows it creates |
 | `... check:contact <url> --resend-fake <port>` | The same plus 2 end to end cases, against a server started with `RESEND_API_KEY=<any test value> MAIL_FROM=no-reply@example.com CONTACT_TO=office@example.com RESEND_BASE_URL=http://127.0.0.1:<port>`; the check runs the fake Resend server on that port. No real mail is sent |
 | `... check:contact <url> --self-test` | Known-bad inputs and two planted providers for every judge of the check (21 cases); each must fail |
+| `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (48 cases), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates |
+| `... check:admin-api <url> --self-test` | Known-bad inputs for every judge, and three in-process copies of the real router with one guard removed each (17 cases); each must fail |
+| `corepack pnpm admin:create` | First Admin: prompts for email and password (the password is not shown), refuses weak passwords and refuses when an active Admin exists (`--additional` overrides). For scripts: `--email <address>` with the password on standard input |
 | `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
 Checks with planted failures:
@@ -83,7 +86,7 @@ bash lib/db/proofs/check-tables.sh                 # table check on a throwaway 
 bash lib/content/proofs/check-copy.sh              # copy parser, mapping and both catalogs, 11 cases
 bash lib/content/proofs/check-tests.sh             # unit tests and two sabotaged renderer copies, 3 cases
 bash scripts/proofs/check-extract.sh               # redirect table count and seed-data freshness, 5 cases
-bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept, reads (port 5436), 13 cases
+bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings), reads (port 5436), 15 cases
 ```
 
 `scripts/proofs/check-extract.sh` needs the intake folder next to `03-build/` (it regenerates `scripts/seed-data/`); the
@@ -112,6 +115,7 @@ Schema changes always go through `db:generate` and a committed migration; never 
 - Redirects run before any page, in one hop: host and protocol (production only), lower case and trailing slash, the
   `redirects` table (hits counted), the 410 rules for old WordPress paths, then the canonical form. Every redirect
   is a 301.
+- Public pages are gzip compressed when the browser accepts it; the API, the admin and `/media/` files are not.
 - `robots.txt` allows everything off production; on production it blocks `/admin/` and `/api/` and names
   `/sitemap.xml`. `/sitemap.xml`, `/sitemap-en.xml` and `/sitemap-nl.xml` answer 404 off production.
 
@@ -149,16 +153,47 @@ corepack pnpm check:redirects http://localhost:3001 --indexable
 | Folder | What it holds |
 |-|-|
 | `artifacts/site/` | Express 5 server (`server.ts`: pages, `/media/<key>`, static files, API at `/api`); `src/pages/` templates T01 to T13, `src/components/` header, footer, cookie banner and shared blocks, `src/server/` page loader and head builder, `src/styles.css` the V2 design system on Tailwind 4 |
-| `artifacts/api-server/` | JSON API router (`/api/healthz` so far) and the contact form service (`src/contact/`: token, client address, rate limit, store, notification job and retry sweep) |
-| `lib/api-zod/` | Shared Zod schemas and limits (the contact form) |
+| `artifacts/api-server/` | JSON API router: `src/auth/` (passwords, sessions, lockout, invite and reset tokens), `src/admin/` (content engine for the seven types, media, pages and settings, redirects, submissions, users, export and audit), `src/guard.ts` (roles and CSRF), `src/jobs.ts` (daily clean-up); and the contact form service (`src/contact/`) |
+| `lib/api-zod/` | Shared Zod schemas and limits: the contact form and every admin API body and query (`src/admin/`) |
 | `lib/mail/` | Mail adapter: log and Resend providers, header encoding, raw message builder and the header readers the checks use |
 | `lib/db/` | Drizzle schema, migrations, pool, migrate runner |
 | `lib/i18n/` | Locales (`en` at the root, `nl` under `/nl/`), route helpers, UI string catalogs |
 | `lib/content/` | Copy parser, rich text renderer, read functions per template, launch issues |
-| `lib/storage/` | Media storage (local folder `.data/media/` in development; Replit App Storage follows in B6) |
-| `lib/images/` | Image variants with sharp (AVIF, WebP and the original format, 320 to 1920 px) |
+| `lib/storage/` | Media storage: local folder `.data/media/` in development, Replit App Storage on a deployment or with `STORAGE_BACKEND=replit` (unverified until spike S7) |
+| `lib/images/` | Image variants with sharp (AVIF, WebP and the original format, 320 to 1920 px), upload type sniffing from the bytes, SVG sanitiser |
 | `scripts/` | Seed, intake extract and check scripts; `scripts/seed-data/` holds the committed seed facts |
+
+## Admin API
+
+The admin screens (batch B6 part B) call a JSON API at `/api/auth` and `/api/admin`. Until they exist, `/admin` and
+every path below it answer a placeholder page (`noindex`, `no-store`, its own Content-Security-Policy).
+
+- Sign-in: email and password, scrypt (N=2^17, r=8, p=1, 16 byte salt, 64 byte key). The session cookie is
+  `__Host-bl_session` (HttpOnly, Secure, SameSite=Strict, Path=/); a session ends after 2 hours idle or 12 hours in all,
+  and a new one is issued at every sign-in. Five failed sign-ins for an account in 15 minutes lock it for 15 minutes
+  (429), as do 20 from one address.
+- Every POST, PUT, PATCH and DELETE needs an `Origin` from the allow list (`SITE_URL`, the `REPLIT_DOMAINS` and
+  `REPLIT_DEV_DOMAIN` hosts, and `http://localhost:<PORT>` off production), `X-Requested-With: bloodline-admin` and a
+  JSON body (multipart only on `POST /api/admin/media`). Every API answer is `Cache-Control: no-store`.
+- Invitations (72 hours) and reset links (1 hour) are single use and stored as hashes; a new link cancels the older one.
+  While mail is the log provider the link is written to the server log at info level (`"event":"auth-link"`), never a
+  password.
+- Roles: Editors manage content, media, page SEO fields and their own profile; Admins also delete records, edit the legal
+  texts, consent and logo permission fields, settings, redirects, submissions, users, exports and the audit log. The
+  last active Admin cannot be disabled, demoted or deleted.
+- Every write adds one `audit_log` row. Public pages read the database on each request, so an edit shows on the next
+  page load.
+- A daily clean-up (expired sessions and tokens, old rate-limit rows, submissions past the retention period, audit rows
+  over 12 months) runs from admin traffic at most once a day across instances.
 
 ## Test accounts
 
-None yet. Admin accounts and the first-admin command arrive with the admin batch (B6).
+No account and no password is stored in this repository. To create the first Admin on a local database:
+
+```sh
+corepack pnpm admin:create                 # asks for email and password
+```
+
+Further users are invited from the admin (`POST /api/admin/users`); the invitation link is in the server log while mail
+is the log provider. For a fixed local test account, keep its email and password in a git-ignored `.env.test.local`.
+`check:admin-api` makes its own Admin and Editor with passwords generated at run time and deletes them at the end.

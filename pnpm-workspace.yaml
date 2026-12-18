@@ -37,3 +37,10 @@ catalog:
   vite: ^7.3.2
   wouter: ^3.3.5
   zod: ^3.25.76
+  # Added in B6: admin uploads (busboy), SVG parsing (@xmldom/xmldom), App Storage, public page compression.
+  "@replit/object-storage": 1.0.0
+  "@types/busboy": ^1.5.4
+  "@types/compression": ^1.8.1
+  "@xmldom/xmldom": 0.9.12
+  busboy: ^1.6.0
+  compression: ^1.8.1

@@ -10,15 +10,23 @@
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",
+    "@workspace/content": "workspace:*",
     "@workspace/db": "workspace:*",
+    "@workspace/i18n": "workspace:*",
+    "@workspace/images": "workspace:*",
     "@workspace/mail": "workspace:*",
+    "@workspace/storage": "workspace:*",
+    "busboy": "catalog:",
     "drizzle-orm": "catalog:",
     "express": "catalog:",
+    "pg": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/busboy": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "tsx": "catalog:"
   }
 }

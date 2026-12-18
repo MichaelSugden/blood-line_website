@@ -36,7 +36,8 @@ expect() {
     echo "ok   | $name (exit $code)"
   else
     echo "FAIL | $name (exit $code, wanted $want with \"$text\")"
-    echo "$out" | grep -E "FAIL|changes|PASS" | head -8
+    # The result lines plus every table row that changed, so a failure names its table.
+    echo "$out" | grep -E "FAIL|changes|PASS|^[a-z_]+ \| ([1-9]|0 \| [1-9]|0 \| 0 \| [1-9])" | head -8
     FAILED=$((FAILED + 1))
   fi
   LAST="$out"
@@ -60,6 +61,13 @@ sql "update services set version = 2 where key = 'brand-strategy'; update servic
 expect "an admin edit is kept" 0 "service_translations | 0 | 0 | 0 | 11 | 1" seed --expect-no-changes
 sql "update services set version = 1 where key = 'brand-strategy'"
 seed >/dev/null
+M="(select media_id from media_translations where locale = 'nl' order by media_id limit 1)"
+sql "update media set version = 2 where id = $M; update media_translations set alt = 'Edited in the admin' where locale = 'nl' and media_id = $M"
+expect "an admin alt text edit is kept" 0 "media_translations | 0 | 0 | 0 | 58 | 2" seed --expect-no-changes
+sql "update site_settings set version = 2, organization_name = 'Edited in the admin'"
+expect "an admin settings edit is kept" 0 "site_settings | 0 | 0 | 0 | 0 | 1" seed --expect-no-changes
+sql "update media set version = 1 where version = 2; update site_settings set version = 1"
+seed >/dev/null
 
 VARIANT="$(find "$MEDIA_LOCAL_ROOT" -name '*-320.webp' | head -1)"
 rm -f "$VARIANT"
@@ -77,6 +85,6 @@ expect "a broken placeholder in rendered HTML fails" 1 "rendered HTML contains [
 seed >/dev/null
 expect "reads pass again after a reseed" 0 "PASS |" reads
 
-if [ "$CASES" != 13 ]; then echo "ERROR | ran $CASES cases, declared 13"; exit 2; fi
+if [ "$CASES" != 15 ]; then echo "ERROR | ran $CASES cases, declared 15"; exit 2; fi
 if [ "$FAILED" != 0 ]; then echo "RESULT FAIL | $FAILED of $CASES cases"; exit 1; fi
-echo "RESULT PASS | $CASES of 13 cases"
+echo "RESULT PASS | $CASES of 15 cases"

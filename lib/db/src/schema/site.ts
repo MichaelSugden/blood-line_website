@@ -79,6 +79,8 @@ export const siteSettings = pgTable(
     submissionRetentionMonths: integer("submission_retention_months").notNull().default(24),
     contentVersion: integer("content_version").notNull().default(1),
     redirectsVersion: integer("redirects_version").notNull().default(1),
+    // Optimistic lock for admin edits (api-design.md 5.3).
+    version: integer("version").notNull().default(1),
     updatedBy: updatedBy(),
     updatedAt: updatedAt(),
   },

@@ -9,13 +9,18 @@
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@replit/object-storage": "catalog:",
     "@workspace/api-server": "workspace:*",
     "@workspace/api-zod": "workspace:*",
     "@workspace/content": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/i18n": "workspace:*",
+    "@workspace/images": "workspace:*",
     "@workspace/mail": "workspace:*",
     "@workspace/storage": "workspace:*",
+    "@xmldom/xmldom": "catalog:",
+    "busboy": "catalog:",
+    "compression": "catalog:",
     "drizzle-orm": "catalog:",
     "express": "catalog:",
     "pg": "catalog:",
@@ -23,11 +28,13 @@
     "pino-http": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "sharp": "catalog:",
     "wouter": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",
+    "@types/compression": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

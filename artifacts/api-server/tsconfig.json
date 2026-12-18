@@ -5,5 +5,13 @@
     "rootDir": "."
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "references": [{ "path": "../../lib/db" }, { "path": "../../lib/api-zod" }, { "path": "../../lib/mail" }]
+  "references": [
+    { "path": "../../lib/db" },
+    { "path": "../../lib/api-zod" },
+    { "path": "../../lib/mail" },
+    { "path": "../../lib/content" },
+    { "path": "../../lib/i18n" },
+    { "path": "../../lib/images" },
+    { "path": "../../lib/storage" }
+  ]
 }

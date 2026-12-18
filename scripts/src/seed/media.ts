@@ -5,7 +5,7 @@ import { schema } from "@workspace/db";
 import { processImage, sha256 } from "@workspace/images";
 import { mediaKey, type Storage } from "@workspace/storage";
 import { and, eq } from "drizzle-orm";
-import type { Db, Sync } from "./sync";
+import { type Db, editedInAdmin, type Sync } from "./sync";
 
 export type MediaSeed = {
   file: string;
@@ -58,19 +58,23 @@ export async function seedMedia(sync: Sync, db: Db, storage: Storage, m: MediaSe
       legacyWpId: m.legacyWpId,
       legacyUrl: m.legacyUrl,
     };
-    row = await sync.row(schema.media, "media", eq(schema.media.sha256, hash), existing ? values : { id, ...values });
+    row = await sync.row(schema.media, "media", eq(schema.media.sha256, hash), existing ? values : { id, ...values }, { locked: editedInAdmin });
     id = row.id as string;
   } else {
-    row = await sync.row(schema.media, "media", eq(schema.media.sha256, hash), {
-      originalFilename: m.file,
-      isDecorative: alt.decorative,
-      legacyWpId: m.legacyWpId,
-      legacyUrl: m.legacyUrl,
-    });
+    row = await sync.row(
+      schema.media,
+      "media",
+      eq(schema.media.sha256, hash),
+      { originalFilename: m.file, isDecorative: alt.decorative, legacyWpId: m.legacyWpId, legacyUrl: m.legacyUrl },
+      { locked: editedInAdmin },
+    );
   }
 
-  // Alt text rows: one per locale seeded, none for a decorative image.
+  // Alt text rows: one per locale seeded, none for a decorative image. Alt text edited in the admin stays.
+  const altLocked = editedInAdmin(row);
+  if (altLocked) sync.count("media_translations", "kept", locales.length);
   for (const locale of locales) {
+    if (altLocked) break;
     const where = and(eq(schema.mediaTranslations.mediaId, id), eq(schema.mediaTranslations.locale, locale as "en"));
     if (alt.decorative) {
       const gone = await db.delete(schema.mediaTranslations).where(where).returning();
