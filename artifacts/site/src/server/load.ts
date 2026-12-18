@@ -18,12 +18,16 @@ import {
   loadThankYou,
   type MediaView,
   type PostCard,
+  counterparts,
+  fixedGroup,
+  hreflangSet,
+  siteUrls,
 } from "@workspace/content";
 import type { Database } from "@workspace/db";
-import { FIXED_PATHS, localeFromPath, t, type Locale } from "@workspace/i18n";
+import { FIXED_PATHS, type Locale } from "@workspace/i18n";
 import { crumbName } from "../components/chrome";
 import { parseConsent } from "../components/consent";
-import { type Crumb, matchRoute, type NavKey, type PageData, type PostDates, type Template } from "../routes";
+import { blogPagePath, type Crumb, matchRoute, type NavKey, type PageData, type PostDates, type Template } from "../routes";
 
 export type SiteEnv = {
   // Canonical origin (SITE_URL), never taken from the Host header.
@@ -54,6 +58,8 @@ export type HeadInfo = {
     | { type: "post"; headline: string; published: string; modified: string; image: MediaView | null; author: { name: string; jobTitle: string | null } | null }
     | { type: "none" };
   labels?: { key: string; name: string; url: string | null }[];
+  // hreflang alternates (absolute paths per language), only on published pairs (technical SEO section 3).
+  alternates: { locale: Locale; path: string }[] | null;
 };
 
 export type Loaded = { status: number; data: PageData; head: HeadInfo };
@@ -79,46 +85,60 @@ function postDates(posts: PostCard[], locale: Locale): PostDates {
 
 const listJoin = (items: string[], locale: Locale) => new Intl.ListFormat(locale === "nl" ? "nl-NL" : "en-GB", { type: "conjunction" }).format(items);
 
+// Query parameters that filter a page; a filtered state never carries hreflang (technical SEO section 3).
+const FILTERS = ["label", "service"];
+
 export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> {
   const { pathname, searchParams } = new URL(url, "http://localhost");
   const route = matchRoute(pathname);
-  const locale: Locale = route.id === "notFound" ? localeFromPath(pathname) : route.id === "nlPlaceholder" ? "nl" : "en";
+  const locale = route.locale;
+  const other: Locale = locale === "en" ? "nl" : "en";
   const ctx: ContentContext = { db: rc.db, locale, now: rc.env.now };
   const consent = parseConsent(rc.cookie);
   const year = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Europe/Amsterdam" }).format(rc.env.now ?? new Date()));
 
-  // Dutch pages wait for the Dutch copy (B4): a minimal page with no chrome.
-  if (locale === "nl") {
-    const found = route.id === "nlPlaceholder";
-    return {
-      status: found ? 200 : 404,
-      data: { locale, path: pathname, global: null, nav: null, crumbs: null, closing: null, consent, gtmId: null, year, ...(found ? { template: "nlPlaceholder" } : { template: "notFound", data: null }) },
-      head: { title: t(locale, found ? "home.title" : "notFound.title"), description: "", robots: "noindex", canonicalPath: found ? pathname : null, ogType: "website", ogImage: null, preloadImage: null, schema: { type: "none" } },
-    };
-  }
+  const [global, urls] = await Promise.all([loadGlobal(ctx), siteUrls(rc.db, rc.env.now)]);
+  const path = (key: keyof typeof FIXED_PATHS) => FIXED_PATHS[key][locale];
+  const home: Crumb = { name: global.copy["4.first-crumb"]?.text ?? "", href: path("home") };
+  const crumbTo = (which: Parameters<typeof crumbName>[1], key: keyof typeof FIXED_PATHS): Crumb => ({ name: crumbName(global, which), href: path(key) });
+  const contactHref = path("contact");
 
-  const global = await loadGlobal(ctx);
-  const home: Crumb = { name: global.copy["4.first-crumb"]?.text ?? "", href: FIXED_PATHS.home.en };
-  const crumbTo = (which: Parameters<typeof crumbName>[1], key: keyof typeof FIXED_PATHS): Crumb => ({ name: crumbName(global, which), href: FIXED_PATHS[key].en });
-  const contactHref = FIXED_PATHS.contact.en;
+  // Language switch target: the counterpart page, else the other language's home (manager ruling, B4).
+  const alternateOf = (group: string | null) => {
+    const pair = group ? counterparts(urls, group, locale)[0] : undefined;
+    return { locale: other, href: pair?.path ?? FIXED_PATHS.home[other] };
+  };
 
-  const shell = (nav: NavKey | null, crumbs: Crumb[] | null, closing: string | null) => ({
+  const shell = (nav: NavKey | null, crumbs: Crumb[] | null, closing: string | null, group: string | null) => ({
     locale,
     path: pathname,
     global,
+    alternate: alternateOf(group),
     nav,
     crumbs,
     closing: closing ? { href: closing } : null,
     consent,
-    gtmId: rc.env.gtmId,
+    // GTM only on the indexable production site (manager ruling, B4); consent is checked in the head builder.
+    gtmId: rc.env.indexable ? rc.env.gtmId : null,
     year,
   });
 
-  const build = (status: number, tpl: Template, sh: ReturnType<typeof shell>, head: HeadInfo): Loaded => ({ status, data: { ...sh, ...tpl } as PageData, head });
+  // hreflang only for an unfiltered, indexable page whose every language version is published and indexable.
+  const alternatesFor = (group: string, head: HeadInfo): HeadInfo["alternates"] => {
+    if (!rc.env.indexable || head.robots !== "index" || FILTERS.some((f) => searchParams.has(f))) return null;
+    if (head.canonicalPath !== pathname) return null;
+    return hreflangSet(urls, group)?.map((u) => ({ locale: u.locale, path: u.path })) ?? null;
+  };
+
+  const build = (status: number, tpl: Template, sh: ReturnType<typeof shell>, head: HeadInfo, group: string | null): Loaded => ({
+    status,
+    data: { ...sh, ...tpl } as PageData,
+    head: { ...head, alternates: status === 200 && group ? alternatesFor(group, head) : null },
+  });
 
   const notFound = async (): Promise<Loaded> => {
     const d = await loadNotFound(ctx);
-    return build(404, { template: "notFound", data: d }, shell(null, null, null), {
+    return build(404, { template: "notFound", data: d }, shell(null, null, null, null), {
       title: fullTitle(d.seo.metaTitle),
       description: d.seo.metaDescription,
       robots: "noindex",
@@ -127,7 +147,8 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
       ogImage: null,
       preloadImage: null,
       schema: { type: "none" },
-    });
+      alternates: null,
+    }, null);
   };
 
   const base = (seo: { metaTitle: string; metaDescription: string; noindex: boolean }, schema: HeadInfo["schema"], extra: Partial<HeadInfo> = {}): HeadInfo => ({
@@ -139,6 +160,7 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
     ogImage: null,
     preloadImage: null,
     schema,
+    alternates: null,
     ...extra,
   });
 
@@ -149,90 +171,106 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
         heading: [...new Set(r.locations.map((l) => l.country))].join(", "),
         cities: listJoin(r.locations.map((l) => l.city), locale),
       }));
-      return build(200, { template: "home", data: d, regionText }, shell("home", null, contactHref), base(d.seo, { type: "home" }));
+      return build(200, { template: "home", data: d, regionText }, shell("home", null, contactHref, fixedGroup("home")), base(d.seo, { type: "home" }), fixedGroup("home"));
     }
     case "services": {
       const [d, cards] = await Promise.all([loadServicesOverview(ctx), loadCaseCards(ctx)]);
       // Three cases tagged with two or more disciplines (services.md section 4 note).
       const cases = cards.filter((x) => x.services.length >= 2).slice(0, 3);
-      return build(200, { template: "services", data: d, cases }, shell("services", [home, { name: crumbName(global, "services") }], contactHref), base(d.seo, { type: "list", page: "CollectionPage", items: d.services.map((s) => s.path) }));
+      const group = fixedGroup("services");
+      return build(200, { template: "services", data: d, cases }, shell("services", [home, { name: crumbName(global, "services") }], contactHref, group), base(d.seo, { type: "list", page: "CollectionPage", items: d.services.map((s) => s.path) }), group);
     }
     case "service": {
       const d = await loadServicePage(ctx, route.slug);
       if (!d) return notFound();
       const s = d.service;
-      return build(200, { template: "service", data: d }, shell("services", [home, crumbTo("services", "services"), { name: s.name }], `${contactHref}?service=${encodeURIComponent(s.slug)}`), base(s.seo, { type: "service", name: s.name }, { ogImage: s.ogImage }));
+      const group = `service:${s.id}`;
+      // ?service= carries the service key in both languages (N4 proposal).
+      return build(200, { template: "service", data: d }, shell("services", [home, crumbTo("services", "services"), { name: s.name }], `${contactHref}?service=${encodeURIComponent(s.key)}`, group), base(s.seo, { type: "service", name: s.name }, { ogImage: s.ogImage }), group);
     }
     case "about": {
       const d = await loadAbout(ctx);
-      return build(200, { template: "about", data: d }, shell("about", [home, { name: crumbName(global, "about") }], contactHref), base(d.seo, { type: "about" }, { labels: d.labels.map((l) => ({ key: l.key, name: l.name, url: l.websiteUrl })) }));
+      const group = fixedGroup("about");
+      return build(200, { template: "about", data: d }, shell("about", [home, { name: crumbName(global, "about") }], contactHref, group), base(d.seo, { type: "about" }, { labels: d.labels.map((l) => ({ key: l.key, name: l.name, url: l.websiteUrl })) }), group);
     }
     case "team": {
       const label = searchParams.get("label");
       const d = await loadTeam(ctx, label);
+      const group = fixedGroup("team");
       // Canonical stays the unfiltered page (technical SEO section 4).
-      return build(200, { template: "team", data: d }, shell("team", [home, crumbTo("about", "about"), { name: crumbName(global, "team") }], contactHref), base(d.seo, { type: "team" }));
+      return build(200, { template: "team", data: d }, shell("team", [home, crumbTo("about", "about"), { name: crumbName(global, "team") }], contactHref, group), base(d.seo, { type: "team" }), group);
     }
     case "caseStudies": {
       const d = await loadCaseStudyIndex(ctx, searchParams.get("service"));
-      return build(200, { template: "caseStudies", data: d }, shell("caseStudies", [home, { name: crumbName(global, "caseStudies") }], contactHref), base(d.seo, { type: "list", page: "CollectionPage", items: d.filter.unknown ? [] : d.caseStudies.map((x) => x.path) }));
+      const group = fixedGroup("caseStudies");
+      return build(200, { template: "caseStudies", data: d }, shell("caseStudies", [home, { name: crumbName(global, "caseStudies") }], contactHref, group), base(d.seo, { type: "list", page: "CollectionPage", items: d.filter.unknown ? [] : d.caseStudies.map((x) => x.path) }), group);
     }
     case "caseStudy": {
       const d = await loadCaseStudyPage(ctx, route.slug);
       if (!d) return notFound();
       const cs = d.caseStudy;
+      const group = `case:${cs.id}`;
       return build(
         200,
         { template: "caseStudy", data: d },
-        shell("caseStudies", [home, crumbTo("caseStudies", "caseStudies"), { name: cs.clientName }], contactHref),
+        shell("caseStudies", [home, crumbTo("caseStudies", "caseStudies"), { name: cs.clientName }], contactHref, group),
         base(cs.seo, { type: "caseStudy", headline: cs.title, clientName: cs.clientName, published: cs.publishedAt, modified: cs.publishedAt, image: cs.ogImage }, { ogType: "article", ogImage: cs.ogImage, preloadImage: cs.hero }),
+        group,
       );
     }
     case "blog": {
       const all = await loadBlogIndex(ctx);
-      const raw = searchParams.get("page");
-      const page = raw === null ? 1 : /^[1-9][0-9]{0,3}$/.test(raw) ? Number(raw) : NaN;
+      const page = route.page;
       const pages = Math.max(1, Math.ceil(all.posts.length / PAGE_SIZE));
-      if (!Number.isInteger(page) || page > pages) return notFound();
+      if (page > pages) return notFound();
       const d = { ...all, posts: all.posts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
       const seo = { ...d.seo, noindex: d.seo.noindex || all.posts.length === 0 };
+      const group = fixedGroup("blog");
+      // Page 2 and later: self canonical, no hreflang (the two languages list different posts).
       return build(
         200,
         { template: "blog", data: d, dates: postDates(d.posts, locale), page, pages },
-        shell(null, [home, { name: crumbName(global, "blog") }], contactHref),
-        base(seo, { type: "list", page: "CollectionPage", items: d.posts.map((p) => p.path) }, { canonicalPath: page > 1 ? `${pathname}?page=${page}` : pathname }),
+        shell(null, [home, { name: crumbName(global, "blog") }], contactHref, group),
+        base(seo, { type: "list", page: "CollectionPage", items: d.posts.map((p) => p.path) }, { canonicalPath: blogPagePath(locale, page) }),
+        page === 1 ? group : null,
       );
     }
     case "post": {
       const d = await loadPostPage(ctx, route.slug);
       if (!d) return notFound();
       const p = d.post;
+      const group = `post:${p.id}`;
       const author = p.author ? { name: [p.author.firstName, p.author.lastName].filter(Boolean).join(" "), jobTitle: p.author.role } : null;
       return build(
         200,
         { template: "post", data: d, dates: postDates([p, ...p.more], locale) },
-        shell(null, [home, crumbTo("blog", "blog"), { name: p.title }], contactHref),
+        shell(null, [home, crumbTo("blog", "blog"), { name: p.title }], contactHref, group),
         base(p.seo, { type: "post", headline: p.title, published: p.publishedAt, modified: p.updatedAt, image: p.ogImage, author }, { ogType: "article", ogImage: p.ogImage, preloadImage: p.cover }),
+        group,
       );
     }
     case "contact": {
       const d = await loadContact(ctx);
-      const slug = searchParams.get("service");
-      const selected = await serviceKeyForSlug(ctx, slug);
-      return build(200, { template: "contact", data: d, selected }, shell("contact", [home, { name: crumbName(global, "contact") }], null), base(d.seo, { type: "contact" }));
+      const selected = await serviceKeyFor(ctx, searchParams.get("service"));
+      const group = fixedGroup("contact");
+      return build(200, { template: "contact", data: d, selected }, shell("contact", [home, { name: crumbName(global, "contact") }], null, group), base(d.seo, { type: "contact" }), group);
     }
     case "thankYou": {
       const d = await loadThankYou(ctx);
-      return build(200, { template: "thankYou", data: d }, shell(null, null, null), base(d.seo, { type: "thankYou" }));
+      const group = fixedGroup("thankYou");
+      return build(200, { template: "thankYou", data: d }, shell(null, null, null, group), base(d.seo, { type: "thankYou" }), group);
     }
     case "privacy":
     case "terms": {
+      // Legal pages answer 200 with their intro until the client's text arrives (manager ruling; B7 launch check fails).
       const d = await loadLegal(ctx, route.id);
+      const group = fixedGroup(route.id);
       return build(
         200,
         { template: "legal", data: d, which: route.id, updated: d.updatedAt ? formatDate(d.updatedAt, locale) : null },
-        shell(null, [home, { name: crumbName(global, route.id) }], null),
+        shell(null, [home, { name: crumbName(global, route.id) }], null, group),
         base(d.seo, { type: "legal" }),
+        group,
       );
     }
     default:
@@ -240,9 +278,9 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
   }
 }
 
-// The service key for ?service=<slug> on the contact page, or null.
-async function serviceKeyForSlug(ctx: ContentContext, slug: string | null): Promise<string | null> {
-  if (!slug) return null;
-  return (await loadServices(ctx)).find((s) => s.slug === slug)?.key ?? null;
+// The service key for ?service=<key> on the contact page, or null.
+async function serviceKeyFor(ctx: ContentContext, key: string | null): Promise<string | null> {
+  if (!key) return null;
+  return (await loadServices(ctx)).find((s) => s.key === key)?.key ?? null;
 }
 

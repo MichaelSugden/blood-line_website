@@ -1,6 +1,5 @@
 import type { FixedPage, GlobalData, LegalData } from "@workspace/content";
 import { safeHref } from "@workspace/content/rich-text";
-import { fixedPath, t, type Locale } from "@workspace/i18n";
 import { PageHead } from "../components/blocks";
 import { ArrowRight } from "../components/icons";
 import { Copy, fill, Rich } from "../components/text";
@@ -9,8 +8,8 @@ import type { Crumb } from "../routes";
 // T11 Thank you: no breadcrumbs, no closing call to action, noindex.
 export function ThankYou({ g, d }: { g: GlobalData; d: FixedPage }) {
   const c = d.copy;
-  const home = c["3.link-1-to"];
-  const cases = c["3.link-2-to-case-studies"];
+  const home = c["3.link-1"];
+  const cases = c["3.link-2"];
   return (
     <>
       <PageHead g={g} crumbs={null} h1={<Copy c={c["1.heading"]} />}>
@@ -80,7 +79,7 @@ export function Legal({ g, crumbs, d, which, updated }: { g: GlobalData; crumbs:
 // T13 404: answers with status 404; links back to the main pages.
 export function NotFound({ g, d }: { g: GlobalData; d: FixedPage }) {
   const c = d.copy;
-  const links = ["1.link-1-to", "1.link-2-to-services", "1.link-3-to-case-studies", "1.link-4-to-contact"].map((k) => c[k]);
+  const links = ["1.link-1", "1.link-2", "1.link-3", "1.link-4"].map((k) => c[k]);
   return (
     <PageHead g={g} crumbs={null} h1={<Copy c={c["1.heading"]} />}>
       <p className="v2-intro">
@@ -98,19 +97,5 @@ export function NotFound({ g, d }: { g: GlobalData; d: FixedPage }) {
         )}
       </ul>
     </PageHead>
-  );
-}
-
-// Dutch pages are placeholders until the Dutch copy is seeded (batch B4); strings from the i18n catalog.
-export function DutchPlaceholder({ locale, notFound }: { locale: Locale; notFound: boolean }) {
-  return (
-    <section className="v2-box v2-pagehead" aria-labelledby="h1">
-      <div className="v2-in">
-        <h1 className="v2-h1" id="h1">
-          {t(locale, notFound ? "notFound.heading" : "home.title")}
-        </h1>
-        <p className="v2-intro">{notFound ? <a className="v2-link" href={fixedPath("home", locale)}>{t(locale, "notFound.home")}</a> : t(locale, "home.placeholder")}</p>
-      </div>
-    </section>
   );
 }

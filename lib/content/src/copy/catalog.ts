@@ -19,8 +19,10 @@ export type FixedCatalog = Record<string, Record<string, CatalogEntry>>;
 // Item files map to records (services, case studies, posts); every other file is fixed page copy.
 export const isItemFile = (page: string) => /^(service-|case-(?!studies$)|blog-)/.test(page);
 
+// The link target ("Button, to /contact/") is left out of the key, so both languages share one key set.
 export function elementKey(line: CopyLine): string {
   const slug = line.element
+    .replace(/, to \/.*$/, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");

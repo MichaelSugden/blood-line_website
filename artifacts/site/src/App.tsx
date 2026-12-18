@@ -1,4 +1,3 @@
-import { t } from "@workspace/i18n";
 import { useState } from "react";
 import { ClosingCta, Footer, Header } from "./components/chrome";
 import { CookieBanner } from "./components/consent";
@@ -9,13 +8,13 @@ import { CaseStudy, CaseStudyIndex } from "./pages/CaseStudies";
 import { Contact } from "./pages/Contact";
 import { Home } from "./pages/Home";
 import { ServicePage, ServicesOverview } from "./pages/Services";
-import { DutchPlaceholder, Legal, NotFound, ThankYou } from "./pages/Simple";
+import { Legal, NotFound, ThankYou } from "./pages/Simple";
 import { Team } from "./pages/Team";
+import { LocaleContext } from "./locale";
 import type { PageData } from "./routes";
 
 function Body({ page }: { page: PageData }) {
   const g = page.global;
-  if (!g) return <DutchPlaceholder locale={page.locale} notFound={page.template === "notFound"} />;
   const crumbs = page.crumbs;
   switch (page.template) {
     case "home":
@@ -43,9 +42,7 @@ function Body({ page }: { page: PageData }) {
     case "legal":
       return <Legal g={g} crumbs={crumbs} d={page.data} which={page.which} updated={page.updated} />;
     case "notFound":
-      return page.data ? <NotFound g={g} d={page.data} /> : <DutchPlaceholder locale={page.locale} notFound />;
-    case "nlPlaceholder":
-      return <DutchPlaceholder locale={page.locale} notFound={false} />;
+      return <NotFound g={g} d={page.data} />;
   }
 }
 
@@ -53,23 +50,19 @@ export function App({ page }: { page: PageData }) {
   const g = page.global;
   const [banner, setBanner] = useState(page.consent === null);
   return (
-    <div className="v2">
-      {g ? (
+    <LocaleContext.Provider value={page.locale}>
+      <div className="v2">
         <a className="skip" href="#content">
           <Copy c={g.copy["1.skip-link"]} />
         </a>
-      ) : (
-        <a className="skip" href="#content">
-          {t(page.locale, "skipLink")}
-        </a>
-      )}
-      {g ? <CookieBanner g={g} locale={page.locale} gtmId={page.gtmId} open={banner} initial={page.consent} onClose={() => setBanner(false)} /> : null}
-      {g ? <Header g={g} locale={page.locale} nav={page.nav} /> : null}
-      <main id="content" tabIndex={-1}>
-        <Body page={page} />
-        {g && page.closing ? <ClosingCta g={g} href={page.closing.href} locale={page.locale} /> : null}
-      </main>
-      {g ? <Footer g={g} locale={page.locale} year={page.year} onCookieSettings={() => setBanner(true)} /> : null}
-    </div>
+        <CookieBanner g={g} locale={page.locale} gtmId={page.gtmId} open={banner} initial={page.consent} onClose={() => setBanner(false)} />
+        <Header g={g} locale={page.locale} nav={page.nav} alternate={page.alternate} />
+        <main id="content" tabIndex={-1}>
+          <Body page={page} />
+          {page.closing ? <ClosingCta g={g} href={page.closing.href} locale={page.locale} /> : null}
+        </main>
+        <Footer g={g} locale={page.locale} year={page.year} onCookieSettings={() => setBanner(true)} />
+      </div>
+    </LocaleContext.Provider>
   );
 }

@@ -21,6 +21,7 @@
     "test": "node \"$npm_execpath\" --filter @workspace/content --filter @workspace/site run test",
     "check:content": "node \"$npm_execpath\" --filter @workspace/content run check:content",
     "check:site": "node \"$npm_execpath\" --filter @workspace/scripts run check:site",
+    "check:redirects": "node \"$npm_execpath\" --filter @workspace/scripts run check:redirects",
     "design-assets": "node \"$npm_execpath\" --filter @workspace/scripts run design-assets"
   },
   "devDependencies": {

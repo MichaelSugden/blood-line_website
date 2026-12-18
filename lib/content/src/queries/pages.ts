@@ -212,16 +212,17 @@ export type CaseStudyIndexData = FixedPage & {
   filter: { service: string | null; unknown: boolean };
 };
 
-async function loadCaseStudyIndexRaw(ctx: ContentContext, serviceSlug?: string | null): Promise<CaseStudyIndexData> {
+// The ?service= value is the service key (the English slug) in both languages (Dutch open question N4, proposal).
+async function loadCaseStudyIndexRaw(ctx: ContentContext, serviceKey?: string | null): Promise<CaseStudyIndexData> {
   const [seo, services, cases] = await Promise.all([fixedSeo(ctx, "case_studies"), loadServices(ctx), loadCaseCards(ctx)]);
   const withCases = services.filter((s) => cases.some((c) => c.services.some((x) => x.id === s.id)));
-  const match = serviceSlug ? withCases.find((s) => s.slug === serviceSlug) : undefined;
+  const match = serviceKey ? withCases.find((s) => s.key === serviceKey) : undefined;
   return {
     seo,
     copy: pageCopy(ctx, "case-studies"),
     services: withCases,
     caseStudies: match ? cases.filter((c) => c.services.some((x) => x.id === match.id)) : cases,
-    filter: { service: match?.slug ?? null, unknown: Boolean(serviceSlug) && !match },
+    filter: { service: match?.key ?? null, unknown: Boolean(serviceKey) && !match },
   };
 }
 

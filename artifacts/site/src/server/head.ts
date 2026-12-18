@@ -10,6 +10,7 @@ const ORG_ID = "https://bloodline.agency/#organization";
 const SITE_ID = "https://bloodline.agency/#website";
 const AREA = ["Netherlands", "Belgium", "Luxembourg", "South Africa"];
 const GTM_ID = /^GTM-[A-Z0-9]{4,12}$/;
+const OG_LOCALE = { en: "en_GB", nl: "nl_NL" } as const;
 
 const attr = (v: string) => escapeHtml(confirmPlain(v));
 const abs = (env: SiteEnv, path: string) => `${env.siteUrl}${path}`;
@@ -131,6 +132,13 @@ export function buildHead(env: SiteEnv, page: PageData, head: HeadInfo, status: 
   if (head.description) tags.push(`<meta name="description" content="${attr(head.description)}" />`);
   tags.push(`<meta name="robots" content="${robotsValue(env, head, status)}" />`);
   if (canonical && status === 200) tags.push(`<link rel="canonical" href="${escapeHtml(canonical)}" />`);
+  // hreflang pair plus x-default (the English URL), only on published pairs (technical SEO section 3).
+  const pair = status === 200 ? head.alternates : null;
+  if (pair) {
+    for (const a of pair) tags.push(`<link rel="alternate" hreflang="${a.locale}" href="${escapeHtml(abs(env, a.path))}" />`);
+    const en = pair.find((a) => a.locale === "en");
+    if (en) tags.push(`<link rel="alternate" hreflang="x-default" href="${escapeHtml(abs(env, en.path))}" />`);
+  }
   tags.push(`<link rel="preload" href="${FONT_URL}" as="font" type="font/woff2" crossorigin />`);
   if (head.preloadImage) {
     const avif = head.preloadImage.sources.find((s) => s.format === "avif");
@@ -145,7 +153,8 @@ export function buildHead(env: SiteEnv, page: PageData, head: HeadInfo, status: 
     tags.push(`<meta property="og:title" content="${attr(head.title)}" />`);
     tags.push(`<meta property="og:description" content="${attr(head.description)}" />`);
     if (canonical) tags.push(`<meta property="og:url" content="${escapeHtml(canonical)}" />`);
-    tags.push(`<meta property="og:locale" content="${page.locale === "nl" ? "nl_NL" : "en_GB"}" />`);
+    tags.push(`<meta property="og:locale" content="${OG_LOCALE[page.locale]}" />`);
+    for (const a of pair ?? []) if (a.locale !== page.locale) tags.push(`<meta property="og:locale:alternate" content="${OG_LOCALE[a.locale]}" />`);
     if (head.ogImage) {
       tags.push(`<meta property="og:image" content="${escapeHtml(abs(env, head.ogImage.src))}" />`);
       if (head.ogImage.alt) tags.push(`<meta property="og:image:alt" content="${attr(head.ogImage.alt)}" />`);
@@ -158,7 +167,8 @@ export function buildHead(env: SiteEnv, page: PageData, head: HeadInfo, status: 
   if (ld) tags.push(`<script type="application/ld+json">${scriptJson(ld)}</script>`);
   // Without scripts nothing can track, so the banner and its footer button are hidden.
   tags.push("<noscript><style>.v2-consent,.js-only{display:none!important}</style></noscript>");
-  if (page.gtmId && GTM_ID.test(page.gtmId) && page.global) {
+  // GTM: indexable production only, with a valid id; the container loads after analytics consent (manager ruling, B4).
+  if (env.indexable && page.gtmId && GTM_ID.test(page.gtmId) && page.global) {
     const granted = page.consent?.analytics === true;
     tags.push(`<script>${consentDefaults(granted)}</script>`);
     // Basic consent mode: the container loads only after analytics consent.

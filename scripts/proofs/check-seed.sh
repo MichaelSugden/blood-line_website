@@ -45,7 +45,7 @@ expect() {
 perl -e 'alarm 60; exec @ARGV' "$ROOT/node_modules/.bin/tsx" "$ROOT/lib/db/src/migrate-cli.ts" >/dev/null || { echo "ERROR | migrate failed"; exit 2; }
 
 expect "reads fail on an empty database" 1 "FAIL | read |" reads
-expect "first seed inserts" 0 "changes | 395 inserted, 0 updated, 0 deleted" seed
+expect "first seed inserts" 0 "changes | 508 inserted, 0 updated, 0 deleted" seed
 echo "$LAST" | sed -n '/^rows after seed/,/^note/p' | grep -v '^note' > "$WORK/rows-1.txt"
 expect "second seed changes 0 rows" 0 "changes | 0 inserted, 0 updated, 0 deleted" seed --expect-no-changes
 echo "$LAST" | sed -n '/^rows after seed/,/^note/p' | grep -v '^note' > "$WORK/rows-2.txt"
@@ -57,7 +57,7 @@ expect "a drifted row fails the no-change run" 1 "FAIL | idempotency | 1 rows ch
 expect "the seed restored it" 0 "changes | 0 inserted, 0 updated, 0 deleted" seed --expect-no-changes
 
 sql "update services set version = 2 where key = 'brand-strategy'; update service_translations set subtitle = 'Edited in the admin' where slug = 'brand-strategy'"
-expect "an admin edit is kept" 0 "service_translations | 0 | 0 | 0 | 5 | 1" seed --expect-no-changes
+expect "an admin edit is kept" 0 "service_translations | 0 | 0 | 0 | 11 | 1" seed --expect-no-changes
 sql "update services set version = 1 where key = 'brand-strategy'"
 seed >/dev/null
 

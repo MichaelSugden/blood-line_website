@@ -1,0 +1,2190 @@
+{
+  "404": {
+    "1.heading": {
+      "text": "Pagina niet gevonden",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.text": {
+      "text": "De link is misschien verouderd, of er zit een typefout in het adres. Via deze pagina's vind je verder:",
+      "tag": "p",
+      "element": "Text",
+      "field": "fixed"
+    },
+    "1.link-1": {
+      "text": "Home",
+      "tag": "a",
+      "element": "Link 1, to /nl/",
+      "field": "fixed",
+      "href": "/nl/"
+    },
+    "1.link-2": {
+      "text": "Diensten",
+      "tag": "a",
+      "element": "Link 2, to /nl/diensten/",
+      "field": "fixed",
+      "href": "/nl/diensten/"
+    },
+    "1.link-3": {
+      "text": "Cases",
+      "tag": "a",
+      "element": "Link 3, to /nl/cases/",
+      "field": "fixed",
+      "href": "/nl/cases/"
+    },
+    "1.link-4": {
+      "text": "Contact",
+      "tag": "a",
+      "element": "Link 4, to /nl/contact/",
+      "field": "fixed",
+      "href": "/nl/contact/"
+    }
+  },
+  "about": {
+    "1.heading": {
+      "text": "Over Bloodline Group",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.paragraph-1": {
+      "text": "Bloodline is gebouwd op een eenvoudige waarheid: we zijn verbonden door meer dan werk. We delen een mentaliteit, een standaard en een verantwoordelijkheid naar elkaar en naar de merken die we bouwen.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "1.paragraph-2": {
+      "text": "We zijn een familie van specialisten. Verschillende disciplines, verschillende culturen, één gedeeld DNA: strategie, creativiteit, performance en productie, op één lijn vanaf de eerste dag.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "1.paragraph-3": {
+      "text": "Klanten kiezen voor Bloodline omdat ze geen versnippering willen. Ze willen diepgang zonder complexiteit: één verantwoordelijk team dat uitdaagt als het nodig is, luistert als het ertoe doet en werk levert dat het bedrijf vooruithelpt.",
+      "tag": "p",
+      "element": "Paragraph 3",
+      "field": "fixed"
+    },
+    "1.paragraph-4": {
+      "text": "Onze labels brengen hun eigen expertise en karakter mee, maar we werken als één toegewijd team. Dat geeft je specialistische kracht, gezamenlijk eigenaarschap en een relatie die persoonlijk voelt, niet corporate.",
+      "tag": "p",
+      "element": "Paragraph 4",
+      "field": "fixed"
+    },
+    "2.section-heading": {
+      "text": "Waarom klanten voor Bloodline kiezen",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "2.reason-1-title": {
+      "text": "Directe lijnen, geen overdrachten",
+      "tag": "h3",
+      "element": "Reason 1 title",
+      "field": "fixed"
+    },
+    "2.reason-1-text": {
+      "text": "Eén strategische partner en één verantwoordelijk team, van het eerste gesprek tot de oplevering.",
+      "tag": "p",
+      "element": "Reason 1 text",
+      "field": "fixed"
+    },
+    "2.reason-2-title": {
+      "text": "Echte expertise in elke discipline",
+      "tag": "h3",
+      "element": "Reason 2 title",
+      "field": "fixed"
+    },
+    "2.reason-2-text": {
+      "text": "Specialistische diepgang in merk, creatie, performance, digital en productie.",
+      "tag": "p",
+      "element": "Reason 2 text",
+      "field": "fixed"
+    },
+    "2.reason-3-title": {
+      "text": "Ervaring in elke fase",
+      "tag": "h3",
+      "element": "Reason 3 title",
+      "field": "fixed"
+    },
+    "2.reason-3-text": {
+      "text": "Senior betrokkenheid vanaf dag één.",
+      "tag": "p",
+      "element": "Reason 3 text",
+      "field": "fixed"
+    },
+    "2.reason-4-title": {
+      "text": "Gebouwd voor de lange termijn en voor resultaat",
+      "tag": "h3",
+      "element": "Reason 4 title",
+      "field": "fixed"
+    },
+    "2.reason-4-text": {
+      "text": "Heldere prioriteiten, meetbare voortgang en een langdurig partnerschap.",
+      "tag": "p",
+      "element": "Reason 4 text",
+      "field": "fixed"
+    },
+    "3.section-heading": {
+      "text": "Ons gespecialiseerde team",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "3.paragraph-1": {
+      "text": "Bloodline brengt gespecialiseerde marketingbureaus samen, elk met helder eigenaarschap en een herkenbaar team. Je weet altijd met wie je werkt, wie wat leidt en hoe de disciplines samenhangen.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "3.paragraph-2": {
+      "text": "Het verschil zit in hoe we samenwerken. Geen interne silo's, geen concurrentie tussen labels. We bouwen samen, leren samen en nemen samen verantwoordelijkheid voor resultaten.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "3.statement": {
+      "text": "Je huurt geen vijf bureaus in. Je werkt met één verbonden team.",
+      "tag": "p.stmt",
+      "element": "Statement",
+      "field": "fixed"
+    },
+    "4.team-link-pattern": {
+      "text": "Maak kennis met het team van {label name}",
+      "tag": "a",
+      "element": "Team link pattern, to /nl/over-ons/team/?label={anchor id}",
+      "field": "fixed",
+      "href": "/nl/over-ons/team/?label={anchor"
+    },
+    "4.website-link-pattern-external": {
+      "text": "Bezoek de website van {label name}",
+      "tag": "a",
+      "element": "Website link pattern, external",
+      "field": "fixed"
+    },
+    "4.services-line-label": {
+      "text": "Diensten:",
+      "tag": "p",
+      "element": "Services line label",
+      "field": "fixed"
+    },
+    "4.services-line-items": {
+      "text": "{service names this label delivers}",
+      "tag": "a",
+      "element": "Services line items",
+      "field": "CT1.name"
+    },
+    "4.1.heading": {
+      "text": "Aspen Digital",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.1.discipline-line": {
+      "text": "SEO & SEA",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.1.countries": {
+      "text": "Nederland",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.1.description": {
+      "text": "Groei zit vaak waar anderen ophouden met zoeken. Al [CONFIRM: meer dan 20 jaar] combineert Aspen Digital diepgaande zoekexpertise met eigen datatools om het verborgen potentieel te vinden van de merken waarmee het werkt. Van SEO en SEA tot social media dicht het team het gat tussen gezien worden en gekozen worden, en maakt het van digitale zichtbaarheid meetbare omzet op de lange termijn.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description",
+      "ifNotConfirmed": "Groei zit vaak waar anderen ophouden met zoeken. Aspen Digital combineert diepgaande zoekexpertise met eigen datatools om het verborgen potentieel te vinden van de merken waarmee het werkt. Van SEO en SEA tot social media dicht het team het gat tussen gezien worden en gekozen worden, en maakt het van digitale zichtbaarheid meetbare omzet op de lange termijn."
+    },
+    "4.2.heading": {
+      "text": "Bloodline Apps",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.2.discipline-line": {
+      "text": "UX/UI-design",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.2.countries": {
+      "text": "Zuid-Afrika, Nederland",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.2.description": {
+      "text": "Je gebruikers verdienen een digitale ervaring die als vanzelf voelt. Vanuit Zuid-Afrika en Nederland werkt Bloodline Apps samen met start-ups en vernieuwers in gaming om diepgaand onderzoek te vertalen naar intuïtief, mensgericht ontwerp. Door creativiteit te combineren met slimme AI-automatisering maakt het team het complexe eenvoudig en ontwerpt het journeys die blijvend vertrouwen opbouwen en je doelgroep laten terugkomen.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description"
+    },
+    "4.3.heading": {
+      "text": "Digitl Sky",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.3.discipline-line": {
+      "text": "Content",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.3.countries": {
+      "text": "Zuid-Afrika",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.3.description": {
+      "text": "Echte groei ontstaat waar strategie en storytelling elkaar raken. Van performance marketing tot hoogwaardige videografie brengt Digitl Sky de specialistische expertise die een merk nodig heeft om wereldwijd op te schalen. Het team van [CONFIRM: 30+ creators] is gebouwd op service en bescheidenheid en werkt vanuit één simpele instelling: jouw succes is ons succes.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description",
+      "ifNotConfirmed": "Echte groei ontstaat waar strategie en storytelling elkaar raken. Van performance marketing tot hoogwaardige videografie brengt Digitl Sky de specialistische expertise die een merk nodig heeft om wereldwijd op te schalen. Het team van creators is gebouwd op service en bescheidenheid en werkt vanuit één simpele instelling: jouw succes is ons succes."
+    },
+    "4.4.heading": {
+      "text": "vandenbusken",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.4.discipline-line": {
+      "text": "Strategie & merk",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.4.countries": {
+      "text": "Nederland",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.4.description": {
+      "text": "Een merk van B naar A brengen vraagt meer dan creativiteit: het vraagt om een uitdaging. Het team van vandenbusken duikt diep in het waarom van een merk om campagnes te bouwen die even pragmatisch als vindingrijk zijn. Met een kritische blik en een oprecht hart voor de doelgroep levert het resultaatgericht werk dat mensen niet alleen bereikt, maar ook raakt.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description"
+    },
+    "4.5.heading": {
+      "text": "Rank Monitor",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.5.discipline-line": {
+      "text": "SEO & data",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.5.countries": {
+      "text": "Nederland, Spanje, Zuid-Afrika",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.5.description": {
+      "text": "Zichtbaarheid is het fundament van digitale groei. Al [CONFIRM: meer dan 20 jaar] levert Rank Monitor de hoogwaardige data en diepgaande concurrentieanalyses die merken nodig hebben om voorop te blijven. Het vertaalt die lange ervaring in search naar heldere, bruikbare inzichten, zodat je je markt begrijpt, je concurrenten voorblijft en het meeste uit je website haalt.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description",
+      "ifNotConfirmed": "Zichtbaarheid is het fundament van digitale groei. Rank Monitor levert de hoogwaardige data en diepgaande concurrentieanalyses die merken nodig hebben om voorop te blijven. Het vertaalt ervaring in search naar heldere, bruikbare inzichten, zodat je je markt begrijpt, je concurrenten voorblijft en het meeste uit je website haalt."
+    },
+    "5.section-heading": {
+      "text": "Gebouwd voor langdurige partnerschappen",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "5.paragraph-1": {
+      "text": "Groei is geen sprint. Het vraagt om consistentie, eerlijkheid en de moed om steeds betere beslissingen te nemen.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "5.paragraph-2": {
+      "text": "We investeren in mensen, expertise en structuur, zodat partnerschappen kunnen duren en resultaten zich kunnen opstapelen. We zijn er, we blijven scherp en we behandelen je merk alsof het ons eigen merk is.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    }
+  },
+  "blog": {
+    "1.heading": {
+      "text": "Bloodline blog",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Marketinginzichten van de specialisten achter onze labels, over SEO, SEA, content, UX en development. Geschreven voor marketeers en beslissers.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.card-title-linked-to-the-post": {
+      "text": "{post title}",
+      "tag": "h2",
+      "element": "Card title, linked to the post",
+      "field": "CT3.title"
+    },
+    "2.date": {
+      "text": "{day} {month in words} {year}",
+      "tag": "time",
+      "element": "Date",
+      "field": "CT3.published_date"
+    },
+    "2.label-only-when-set": {
+      "text": "{label name}",
+      "tag": "p",
+      "element": "Label, only when set",
+      "field": "CT4.name"
+    },
+    "2.excerpt": {
+      "text": "{excerpt}",
+      "tag": "p",
+      "element": "Excerpt",
+      "field": "CT3.excerpt"
+    },
+    "3.pagination-name": {
+      "text": "Blogpagina's",
+      "tag": "nav aria-label",
+      "element": "Pagination name",
+      "field": "fixed"
+    },
+    "3.previous-link": {
+      "text": "Nieuwere artikelen",
+      "tag": "a",
+      "element": "Previous link",
+      "field": "fixed"
+    },
+    "3.next-link": {
+      "text": "Oudere artikelen",
+      "tag": "a",
+      "element": "Next link",
+      "field": "fixed"
+    },
+    "3.page-link-name": {
+      "text": "Pagina {n}",
+      "tag": "a aria-label",
+      "element": "Page link name",
+      "field": "fixed"
+    },
+    "3.current-page": {
+      "text": "Pagina {n}",
+      "tag": "span, aria-current",
+      "element": "Current page",
+      "field": "fixed"
+    },
+    "5.published-label": {
+      "text": "Gepubliceerd",
+      "tag": "span",
+      "element": "Published label",
+      "field": "fixed"
+    },
+    "5.updated-label-only-when-the-updated-date-differs": {
+      "text": "Bijgewerkt",
+      "tag": "span",
+      "element": "Updated label, only when the updated date differs",
+      "field": "fixed"
+    },
+    "5.author-line-only-when-an-author-is-set": {
+      "text": "Geschreven door {first name} {surname}, {role}",
+      "tag": "p",
+      "element": "Author line, only when an author is set",
+      "field": "fixed"
+    },
+    "5.label-line-only-when-a-label-is-set": {
+      "text": "{label name}",
+      "tag": "p",
+      "element": "Label line, only when a label is set",
+      "field": "fixed"
+    },
+    "5.related-links-heading-shown-when-a-related-service-or-case-is-set": {
+      "text": "Verder lezen",
+      "tag": "h2",
+      "element": "Related links heading, shown when a related service or case is set",
+      "field": "fixed"
+    },
+    "5.related-service-link-pattern": {
+      "text": "{service name}",
+      "tag": "a",
+      "element": "Related service link pattern",
+      "field": "fixed"
+    },
+    "5.related-case-link-pattern": {
+      "text": "De case {client name}",
+      "tag": "a",
+      "element": "Related case link pattern",
+      "field": "fixed"
+    },
+    "5.more-posts-heading-hidden-when-there-are-none": {
+      "text": "Meer artikelen",
+      "tag": "h2",
+      "element": "More posts heading, hidden when there are none",
+      "field": "fixed"
+    }
+  },
+  "case-studies": {
+    "1.heading": {
+      "text": "Cases",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Resultaten tellen, maar hoe je er komt telt ook. Deze cases laten zien hoe onze labels als één team werken, en wat er voor elke klant veranderde in helderheid, groei en impact.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.filter-group-name": {
+      "text": "Filter cases op discipline",
+      "tag": "nav aria-label",
+      "element": "Filter group name",
+      "field": "fixed"
+    },
+    "2.first-chip-to-the-unfiltered-page": {
+      "text": "Alle",
+      "tag": "a",
+      "element": "First chip, to the unfiltered page",
+      "field": "fixed"
+    },
+    "2.discipline-chip-to-service-slug": {
+      "text": "{service name}",
+      "tag": "a",
+      "element": "Discipline chip, to ?service={slug}",
+      "field": "CT1.name"
+    },
+    "2.result-line-visually-hidden-announced-after-filtering": {
+      "text": "Cases voor {service name} worden getoond",
+      "tag": "p",
+      "element": "Result line, visually hidden, announced after filtering",
+      "field": "fixed"
+    },
+    "3.card-client": {
+      "text": "{client name}",
+      "tag": "p",
+      "element": "Card client",
+      "field": "CT2.client_name"
+    },
+    "3.card-title-linked-to-the-case": {
+      "text": "{card title}",
+      "tag": "h2",
+      "element": "Card title, linked to the case",
+      "field": "CT2.card_title"
+    },
+    "3.discipline-tags-name-visually-hidden": {
+      "text": "Disciplines:",
+      "tag": "p",
+      "element": "Discipline tags name, visually hidden",
+      "field": "fixed"
+    },
+    "3.discipline-tag-linked-to-the-service-page": {
+      "text": "{service name}",
+      "tag": "a",
+      "element": "Discipline tag, linked to the service page",
+      "field": "CT1.name"
+    },
+    "5.discipline-tags-name-visually-hidden": {
+      "text": "Disciplines:",
+      "tag": "p",
+      "element": "Discipline tags name, visually hidden",
+      "field": "fixed"
+    },
+    "5.result-figures-name-visually-hidden": {
+      "text": "Resultaten in één oogopslag",
+      "tag": "h2",
+      "element": "Result figures name, visually hidden",
+      "field": "fixed"
+    },
+    "5.section-1-number": {
+      "text": "01",
+      "tag": "span, aria-hidden",
+      "element": "Section 1 number",
+      "field": "fixed"
+    },
+    "5.section-1-heading": {
+      "text": "Over het bedrijf",
+      "tag": "h2",
+      "element": "Section 1 heading",
+      "field": "fixed"
+    },
+    "5.section-2-number": {
+      "text": "02",
+      "tag": "span, aria-hidden",
+      "element": "Section 2 number",
+      "field": "fixed"
+    },
+    "5.section-2-heading": {
+      "text": "De uitdaging",
+      "tag": "h2",
+      "element": "Section 2 heading",
+      "field": "fixed"
+    },
+    "5.section-3-number": {
+      "text": "03",
+      "tag": "span, aria-hidden",
+      "element": "Section 3 number",
+      "field": "fixed"
+    },
+    "5.section-3-heading": {
+      "text": "De strategie",
+      "tag": "h2",
+      "element": "Section 3 heading",
+      "field": "fixed"
+    },
+    "5.section-4-number": {
+      "text": "04",
+      "tag": "span, aria-hidden",
+      "element": "Section 4 number",
+      "field": "fixed"
+    },
+    "5.section-4-heading": {
+      "text": "De resultaten",
+      "tag": "h2",
+      "element": "Section 4 heading",
+      "field": "fixed"
+    },
+    "5.labels-heading": {
+      "text": "Betrokken labels",
+      "tag": "h2",
+      "element": "Labels heading",
+      "field": "fixed"
+    },
+    "5.label-link": {
+      "text": "{label name}",
+      "tag": "a",
+      "element": "Label link, to /nl/over-ons/#{anchor id}",
+      "field": "CT4.name",
+      "href": "/nl/over-ons/#{anchor"
+    },
+    "5.more-cases-heading": {
+      "text": "Meer cases",
+      "tag": "h2",
+      "element": "More cases heading",
+      "field": "fixed"
+    },
+    "5.image-gallery-name-only-when-more-images-are-set": {
+      "text": "Meer van dit project",
+      "tag": "p",
+      "element": "Image gallery name, only when more images are set",
+      "field": "fixed"
+    }
+  },
+  "contact": {
+    "1.heading": {
+      "text": "Neem contact op",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.lead": {
+      "text": "Klaar om verder te gaan met een team dat dichtbij voelt en als één team werkt?",
+      "tag": "p",
+      "element": "Lead",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Vertel ons wat je wilt bereiken en wat je daarbij tegenhoudt. We reageren eerlijk en zonder druk: een goed gesprek en een duidelijke volgende stap.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "1.call-line": {
+      "text": "Bespreek je het liever telefonisch? Zet dat in je bericht, met je telefoonnummer en wanneer het je uitkomt.",
+      "tag": "p",
+      "element": "Call line",
+      "field": "fixed"
+    },
+    "2.form-name": {
+      "text": "Contactformulier",
+      "tag": "form aria-label",
+      "element": "Form name",
+      "field": "fixed"
+    },
+    "2.required-fields-note": {
+      "text": "Velden met een * zijn verplicht.",
+      "tag": "p",
+      "element": "Required fields note",
+      "field": "fixed"
+    },
+    "2.field-1-label": {
+      "text": "Naam *",
+      "tag": "label",
+      "element": "Field 1 label",
+      "field": "fixed"
+    },
+    "2.field-2-label": {
+      "text": "E-mail *",
+      "tag": "label",
+      "element": "Field 2 label",
+      "field": "fixed"
+    },
+    "2.field-3-label": {
+      "text": "Bedrijf",
+      "tag": "label",
+      "element": "Field 3 label",
+      "field": "fixed"
+    },
+    "2.field-4-label": {
+      "text": "Waar ben je naar op zoek? *",
+      "tag": "label",
+      "element": "Field 4 label",
+      "field": "fixed"
+    },
+    "2.field-4-first-option-not-selectable": {
+      "text": "Kies een optie",
+      "tag": "option",
+      "element": "Field 4 first option, not selectable",
+      "field": "fixed"
+    },
+    "2.field-4-option-1": {
+      "text": "Merkstrategie",
+      "tag": "option",
+      "element": "Field 4 option 1",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-2": {
+      "text": "Performance marketing",
+      "tag": "option",
+      "element": "Field 4 option 2",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-3": {
+      "text": "Contentcreatie",
+      "tag": "option",
+      "element": "Field 4 option 3",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-4": {
+      "text": "Technologie, data en conversie",
+      "tag": "option",
+      "element": "Field 4 option 4",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-5": {
+      "text": "Offshore development",
+      "tag": "option",
+      "element": "Field 4 option 5",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-6": {
+      "text": "Marketingadvies",
+      "tag": "option",
+      "element": "Field 4 option 6",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-7": {
+      "text": "Full service",
+      "tag": "option",
+      "element": "Field 4 option 7",
+      "field": "fixed"
+    },
+    "2.field-4-option-8": {
+      "text": "Anders",
+      "tag": "option",
+      "element": "Field 4 option 8",
+      "field": "fixed"
+    },
+    "2.field-5-label": {
+      "text": "Bericht",
+      "tag": "label",
+      "element": "Field 5 label",
+      "field": "fixed"
+    },
+    "2.field-5-helper-text": {
+      "text": "Wat wil je bereiken, en wat staat je daarbij in de weg?",
+      "tag": "p",
+      "element": "Field 5 helper text",
+      "field": "fixed"
+    },
+    "2.privacy-line": {
+      "text": "We gebruiken de gegevens die je stuurt om op je bericht te reageren. Lees in ons privacybeleid hoe we met persoonsgegevens omgaan.",
+      "tag": "p",
+      "element": "Privacy line",
+      "field": "fixed"
+    },
+    "2.privacy-link": {
+      "text": "privacybeleid",
+      "tag": "a",
+      "element": "Privacy link, to /nl/privacybeleid/",
+      "field": "fixed",
+      "href": "/nl/privacybeleid/"
+    },
+    "2.submit-button": {
+      "text": "Start het gesprek",
+      "tag": "button",
+      "element": "Submit button",
+      "field": "fixed"
+    },
+    "2.submit-button-while-sending": {
+      "text": "Bezig met verzenden...",
+      "tag": "button",
+      "element": "Submit button while sending",
+      "field": "fixed"
+    },
+    "3.error-summary-heading-shown-above-the-form-after-a-failed-submit": {
+      "text": "Controleer het formulier",
+      "tag": "h2",
+      "element": "Error summary heading, shown above the form after a failed submit",
+      "field": "fixed"
+    },
+    "3.error-summary-text": {
+      "text": "Een aantal velden heeft je aandacht nodig. Je ziet ze hieronder gemarkeerd.",
+      "tag": "p",
+      "element": "Error summary text",
+      "field": "fixed"
+    },
+    "3.name-missing": {
+      "text": "Vul je naam in.",
+      "tag": "p",
+      "element": "Name missing",
+      "field": "fixed"
+    },
+    "3.email-missing": {
+      "text": "Vul je e-mailadres in.",
+      "tag": "p",
+      "element": "Email missing",
+      "field": "fixed"
+    },
+    "3.email-not-valid": {
+      "text": "Vul een e-mailadres in zoals naam@example.com.",
+      "tag": "p",
+      "element": "Email not valid",
+      "field": "fixed"
+    },
+    "3.option-not-chosen": {
+      "text": "Kies waar je naar op zoek bent.",
+      "tag": "p",
+      "element": "Option not chosen",
+      "field": "fixed"
+    },
+    "3.message-too-long": {
+      "text": "Je bericht is te lang. Maak het korter, tot maximaal {max} tekens.",
+      "tag": "p",
+      "element": "Message too long",
+      "field": "fixed"
+    },
+    "3.sending-failed": {
+      "text": "Je bericht kon niet worden verstuurd. Probeer het opnieuw, of mail ons op info@bloodline.agency.",
+      "tag": "p",
+      "element": "Sending failed",
+      "field": "fixed"
+    },
+    "3.sending-failed-email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Sending failed, email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "4.section-heading": {
+      "text": "Locaties",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "4.country-group-heading": {
+      "text": "{country}",
+      "tag": "h3",
+      "element": "Country group heading",
+      "field": "CT7.country"
+    },
+    "4.city": {
+      "text": "{display name}",
+      "tag": "li",
+      "element": "City",
+      "field": "CT7.display_name"
+    },
+    "5.section-heading": {
+      "text": "Mail ons",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "5.email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "5.office-hours": {
+      "text": "[CONFIRM: Maandag tot en met vrijdag, 9.00 tot 17.00 uur]",
+      "tag": "p",
+      "element": "Office hours",
+      "field": "fixed"
+    }
+  },
+  "global": {
+    "1.skip-link": {
+      "text": "Naar de inhoud",
+      "tag": "a",
+      "element": "Skip link",
+      "field": "fixed"
+    },
+    "1.logo-image-alt": {
+      "text": "Bloodline",
+      "tag": "img alt",
+      "element": "Logo image alt",
+      "field": "fixed"
+    },
+    "1.main-navigation-name": {
+      "text": "Hoofdnavigatie",
+      "tag": "nav aria-label",
+      "element": "Main navigation name",
+      "field": "fixed"
+    },
+    "1.nav-item-1": {
+      "text": "Home",
+      "tag": "a",
+      "element": "Nav item 1",
+      "field": "fixed"
+    },
+    "1.nav-item-2": {
+      "text": "Diensten",
+      "tag": "a",
+      "element": "Nav item 2",
+      "field": "fixed"
+    },
+    "1.nav-item-3": {
+      "text": "Cases",
+      "tag": "a",
+      "element": "Nav item 3",
+      "field": "fixed"
+    },
+    "1.nav-item-4": {
+      "text": "Over ons",
+      "tag": "a",
+      "element": "Nav item 4",
+      "field": "fixed"
+    },
+    "1.nav-item-5": {
+      "text": "Team",
+      "tag": "a",
+      "element": "Nav item 5",
+      "field": "fixed"
+    },
+    "1.nav-item-6": {
+      "text": "Contact",
+      "tag": "a",
+      "element": "Nav item 6",
+      "field": "fixed"
+    },
+    "1.header-button": {
+      "text": "Neem contact op",
+      "tag": "a.v2-btn",
+      "element": "Header button",
+      "field": "fixed"
+    },
+    "1.linkedin-icon-link-name": {
+      "text": "Bloodline op LinkedIn",
+      "tag": "a aria-label",
+      "element": "LinkedIn icon link name",
+      "field": "fixed"
+    },
+    "1.menu-button-name": {
+      "text": "Menu",
+      "tag": "button, visually hidden text",
+      "element": "Menu button name",
+      "field": "fixed"
+    },
+    "2.close-button-name": {
+      "text": "Menu sluiten",
+      "tag": "button, visually hidden text",
+      "element": "Close button name",
+      "field": "fixed"
+    },
+    "2.drawer-navigation-name": {
+      "text": "Hoofdmenu",
+      "tag": "nav aria-label",
+      "element": "Drawer navigation name",
+      "field": "fixed"
+    },
+    "2.drawer-button": {
+      "text": "Neem contact op",
+      "tag": "a.v2-btn",
+      "element": "Drawer button",
+      "field": "fixed"
+    },
+    "3.switch-group-name": {
+      "text": "Taal",
+      "tag": "nav aria-label",
+      "element": "Switch group name",
+      "field": "fixed"
+    },
+    "3.current-language": {
+      "text": "NL",
+      "tag": "span, aria-current",
+      "element": "Current language",
+      "field": "fixed"
+    },
+    "3.other-language": {
+      "text": "EN",
+      "tag": "a, lang=\"en\", hreflang=\"en\"",
+      "element": "Other language",
+      "field": "fixed"
+    },
+    "3.other-language-accessible-name": {
+      "text": "English",
+      "tag": "a aria-label, lang=\"en\"",
+      "element": "Other language accessible name",
+      "field": "fixed"
+    },
+    "4.breadcrumb-navigation-name": {
+      "text": "Kruimelpad",
+      "tag": "nav aria-label",
+      "element": "Breadcrumb navigation name",
+      "field": "fixed"
+    },
+    "4.first-crumb": {
+      "text": "Home",
+      "tag": "a",
+      "element": "First crumb",
+      "field": "fixed"
+    },
+    "4.crumb-names": {
+      "text": "Diensten, Cases, Over ons, Team, Blog, Contact, Privacybeleid, Voorwaarden",
+      "tag": "a",
+      "element": "Crumb names",
+      "field": "fixed"
+    },
+    "5.footer-logo-alt": {
+      "text": "Bloodline",
+      "tag": "img alt",
+      "element": "Footer logo alt",
+      "field": "fixed"
+    },
+    "5.brand-tagline": {
+      "text": "Eén team van specialisten, verbonden door één Bloodline.",
+      "tag": "p",
+      "element": "Brand tagline",
+      "field": "fixed"
+    },
+    "5.column-1-heading": {
+      "text": "Juridisch",
+      "tag": "h2",
+      "element": "Column 1 heading",
+      "field": "fixed"
+    },
+    "5.legal-link-1": {
+      "text": "Privacybeleid",
+      "tag": "a",
+      "element": "Legal link 1",
+      "field": "fixed"
+    },
+    "5.legal-link-2": {
+      "text": "Voorwaarden",
+      "tag": "a",
+      "element": "Legal link 2",
+      "field": "fixed"
+    },
+    "5.legal-link-3": {
+      "text": "LinkedIn",
+      "tag": "a",
+      "element": "Legal link 3",
+      "field": "fixed"
+    },
+    "5.legal-link-4-proposed-addition-q21": {
+      "text": "Cookie-instellingen",
+      "tag": "button",
+      "element": "Legal link 4, proposed addition Q21",
+      "field": "fixed"
+    },
+    "5.column-2-heading": {
+      "text": "Snel naar",
+      "tag": "h2",
+      "element": "Column 2 heading",
+      "field": "fixed"
+    },
+    "5.quick-links": {
+      "text": "Home, Diensten, Cases, Over ons, Team, Contact",
+      "tag": "a",
+      "element": "Quick links",
+      "field": "fixed"
+    },
+    "5.quick-link-shown-only-when-the-language-has-a-published-post-q20": {
+      "text": "Blog",
+      "tag": "a",
+      "element": "Quick link, shown only when the language has a published post, Q20",
+      "field": "fixed"
+    },
+    "5.column-3-heading": {
+      "text": "Contact",
+      "tag": "h2",
+      "element": "Column 3 heading",
+      "field": "fixed"
+    },
+    "5.email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "5.office-hours": {
+      "text": "[CONFIRM: Maandag tot en met vrijdag, 9.00 tot 17.00 uur]",
+      "tag": "p",
+      "element": "Office hours",
+      "field": "fixed"
+    },
+    "5.copyright": {
+      "text": "{copyright sign} {current year} Bloodline. Alle rechten voorbehouden.",
+      "tag": "p",
+      "element": "Copyright",
+      "field": "fixed"
+    },
+    "6.eyebrow": {
+      "text": "Neem contact op",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "6.heading": {
+      "text": "Laten we praten over je groei.",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "6.intro": {
+      "text": "Klaar om op te schalen? Praat vandaag nog met onze specialisten.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "6.primary-button": {
+      "text": "Stuur ons een bericht",
+      "tag": "a.v2-btn",
+      "element": "Primary button",
+      "field": "fixed"
+    },
+    "6.second-button": {
+      "text": "Neem contact op",
+      "tag": "a.v2-ghost",
+      "element": "Second button",
+      "field": "fixed"
+    },
+    "6.email-button": {
+      "text": "info@bloodline.agency",
+      "tag": "a.v2-ghost, mailto",
+      "element": "Email button",
+      "field": "fixed"
+    },
+    "7.banner-heading": {
+      "text": "Cookies op deze website",
+      "tag": "h2",
+      "element": "Banner heading",
+      "field": "fixed"
+    },
+    "7.banner-text": {
+      "text": "We gebruiken noodzakelijke cookies om deze website te laten werken. Met je toestemming gebruiken we ook analytische cookies om te zien hoe bezoekers de site gebruiken, zodat we die kunnen verbeteren.",
+      "tag": "p",
+      "element": "Banner text",
+      "field": "fixed"
+    },
+    "7.banner-text-second-line": {
+      "text": "Je kunt je keuze altijd wijzigen via Cookie-instellingen onderaan elke pagina.",
+      "tag": "p",
+      "element": "Banner text, second line",
+      "field": "fixed"
+    },
+    "7.button-1": {
+      "text": "Alles accepteren",
+      "tag": "button",
+      "element": "Button 1",
+      "field": "fixed"
+    },
+    "7.button-2": {
+      "text": "Alles weigeren",
+      "tag": "button",
+      "element": "Button 2",
+      "field": "fixed"
+    },
+    "7.button-3": {
+      "text": "Cookies kiezen",
+      "tag": "button",
+      "element": "Button 3",
+      "field": "fixed"
+    },
+    "7.privacy-link": {
+      "text": "Lees ons privacybeleid",
+      "tag": "a",
+      "element": "Privacy link",
+      "field": "fixed"
+    },
+    "7.settings-panel-heading": {
+      "text": "Cookie-instellingen",
+      "tag": "h2",
+      "element": "Settings panel heading",
+      "field": "fixed"
+    },
+    "7.category-1-name": {
+      "text": "Noodzakelijk",
+      "tag": "h3",
+      "element": "Category 1 name",
+      "field": "fixed"
+    },
+    "7.category-1-text": {
+      "text": "Nodig om de website te laten werken. Deze cookies staan altijd aan.",
+      "tag": "p",
+      "element": "Category 1 text",
+      "field": "fixed"
+    },
+    "7.category-1-state": {
+      "text": "Altijd aan",
+      "tag": "span",
+      "element": "Category 1 state",
+      "field": "fixed"
+    },
+    "7.category-2-name": {
+      "text": "Analytisch",
+      "tag": "h3",
+      "element": "Category 2 name",
+      "field": "fixed"
+    },
+    "7.category-2-text": {
+      "text": "Helpen ons te begrijpen hoe bezoekers de website gebruiken, zodat we die kunnen verbeteren.",
+      "tag": "p",
+      "element": "Category 2 text",
+      "field": "fixed"
+    },
+    "7.category-3-name-only-if-the-container-has-marketing-tags": {
+      "text": "Marketing",
+      "tag": "h3",
+      "element": "Category 3 name, only if the container has marketing tags",
+      "field": "fixed"
+    },
+    "7.category-3-text-only-if-the-container-has-marketing-tags": {
+      "text": "Gebruikt om onze advertenties te meten en relevante advertenties te tonen op andere websites.",
+      "tag": "p",
+      "element": "Category 3 text, only if the container has marketing tags",
+      "field": "fixed"
+    },
+    "7.toggle-state-on": {
+      "text": "Aan",
+      "tag": "span, visually hidden",
+      "element": "Toggle state on",
+      "field": "fixed"
+    },
+    "7.toggle-state-off": {
+      "text": "Uit",
+      "tag": "span, visually hidden",
+      "element": "Toggle state off",
+      "field": "fixed"
+    },
+    "7.save-button": {
+      "text": "Mijn keuzes opslaan",
+      "tag": "button",
+      "element": "Save button",
+      "field": "fixed"
+    },
+    "8.blog-index-with-no-published-post-in-this-language": {
+      "text": "Er zijn geen artikelen in het Nederlands gepubliceerd.",
+      "tag": "p",
+      "element": "Blog index with no published post in this language",
+      "field": "fixed"
+    },
+    "8.blog-index-link-under-the-empty-line": {
+      "text": "Lees onze cases",
+      "tag": "a",
+      "element": "Blog index, link under the empty line",
+      "field": "fixed"
+    },
+    "8.team-page-with-no-published-member": {
+      "text": "Er staan op dit moment geen teamprofielen online. Over elk van onze labels lees je meer op de pagina Over ons.",
+      "tag": "p",
+      "element": "Team page with no published member",
+      "field": "fixed"
+    },
+    "8.team-page-link-in-that-line": {
+      "text": "pagina Over ons",
+      "tag": "a",
+      "element": "Team page, link in that line",
+      "field": "fixed"
+    },
+    "8.team-filter-with-an-unknown-label-in-the-address": {
+      "text": "Er zijn geen teamleden die bij dit filter passen.",
+      "tag": "p",
+      "element": "Team filter with an unknown label in the address",
+      "field": "fixed"
+    },
+    "8.team-filter-reset-link": {
+      "text": "Toon het hele team",
+      "tag": "a",
+      "element": "Team filter, reset link",
+      "field": "fixed"
+    },
+    "8.case-study-filter-with-an-unknown-discipline-in-the-address": {
+      "text": "Er zijn geen cases die bij dit filter passen.",
+      "tag": "p",
+      "element": "Case study filter with an unknown discipline in the address",
+      "field": "fixed"
+    },
+    "8.case-study-filter-reset-link": {
+      "text": "Toon alle cases",
+      "tag": "a",
+      "element": "Case study filter, reset link",
+      "field": "fixed"
+    }
+  },
+  "home": {
+    "1.eyebrow": {
+      "text": "Bloodline Group",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "1.heading": {
+      "text": "Eén team van specialisten, verbonden door één Bloodline.",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "We helpen ambitieuze merken groeien met strategie, creativiteit, marketing en technologie. Je hebt één aanspreekpunt en een team dat werkt als een familie.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "1.chip-1-anchor-labels": {
+      "text": "Onze labels",
+      "tag": "a",
+      "element": "Chip 1, anchor #labels",
+      "field": "fixed"
+    },
+    "1.chip-2-anchor-cases": {
+      "text": "Cases",
+      "tag": "a",
+      "element": "Chip 2, anchor #cases",
+      "field": "fixed"
+    },
+    "1.button": {
+      "text": "Kom in contact met ons team",
+      "tag": "a.v2-btn",
+      "element": "Button, to /nl/contact/",
+      "field": "fixed",
+      "href": "/nl/contact/"
+    },
+    "1.link-anchor-family": {
+      "text": "Leer ons kennen",
+      "tag": "a",
+      "element": "Link, anchor #family",
+      "field": "fixed"
+    },
+    "2.eyebrow": {
+      "text": "Eén familie, twee continenten",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "2.heading": {
+      "text": "Maak kennis met het team achter Bloodline",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "2.intro": {
+      "text": "We zijn een verbonden familie van specialisten, actief in Europa en Afrika. Elk label brengt zijn eigen expertise, team en cultuur mee, en samen werken we als één toegewijd team.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.link": {
+      "text": "Maak kennis met het team",
+      "tag": "a",
+      "element": "Link, to /nl/over-ons/team/",
+      "field": "fixed",
+      "href": "/nl/over-ons/team/"
+    },
+    "2.card-1-tag": {
+      "text": "01 / Europa",
+      "tag": "p",
+      "element": "Card 1 tag",
+      "field": "CT7.region"
+    },
+    "2.card-1-heading": {
+      "text": "Nederland, Spanje",
+      "tag": "h3",
+      "element": "Card 1 heading",
+      "field": "CT7.country"
+    },
+    "2.card-1-cities": {
+      "text": "Amsterdam, Hilversum en Valencia",
+      "tag": "p",
+      "element": "Card 1 cities",
+      "field": "CT7.city"
+    },
+    "2.card-1-image-alt": {
+      "text": "Grachtenpanden in Amsterdam bij zonsondergang",
+      "tag": "img alt",
+      "element": "Card 1 image alt",
+      "field": "fixed"
+    },
+    "2.card-2-tag": {
+      "text": "02 / Afrika",
+      "tag": "p",
+      "element": "Card 2 tag",
+      "field": "CT7.region"
+    },
+    "2.card-2-heading": {
+      "text": "Zuid-Afrika",
+      "tag": "h3",
+      "element": "Card 2 heading",
+      "field": "CT7.country"
+    },
+    "2.card-2-cities": {
+      "text": "Kaapstad, George, East London en Gqeberha",
+      "tag": "p",
+      "element": "Card 2 cities",
+      "field": "CT7.city"
+    },
+    "2.card-2-image-alt": {
+      "text": "Kaapstad en de Tafelberg vanuit de lucht",
+      "tag": "img alt",
+      "element": "Card 2 image alt",
+      "field": "fixed"
+    },
+    "3.eyebrow": {
+      "text": "Waarom we bestaan",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "3.heading": {
+      "text": "Gebouwd voor geïntegreerde uitdagingen",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "3.lead": {
+      "text": "Groeien is vandaag de dag complex: kanalen veranderen snel, technologie ontwikkelt zich voortdurend en verwachtingen blijven stijgen. Daarom werken we als Bloodline, een verbonden familie van specialisten, gebouwd voor geïntegreerde uitdagingen.",
+      "tag": "p.lead",
+      "element": "Lead",
+      "field": "fixed"
+    },
+    "3.paragraph-2": {
+      "text": "In plaats van alles door één bureau te laten doen, of het werk te verdelen over losse bureaus die nooit helemaal op één lijn zitten, brengen we diepgang en snelheid samen.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "3.paragraph-3": {
+      "text": "Onze labels werken als één toegewijd team aan je uitdaging, op basis van vertrouwen, eerlijkheid en gedeeld eigenaarschap. Je krijgt een heldere richting, sterke ideeën en uitvoering die op elk contactmoment overeind blijft.",
+      "tag": "p",
+      "element": "Paragraph 3",
+      "field": "fixed"
+    },
+    "3.optional-link-line-only-if-seo-q14-is-approved": {
+      "text": "Zie hoe de disciplines samenkomen in onze diensten.",
+      "tag": "p",
+      "element": "Optional link line, only if SEO-Q14 is approved",
+      "field": "fixed"
+    },
+    "3.optional-link-text": {
+      "text": "onze diensten",
+      "tag": "a",
+      "element": "Optional link text, to /nl/diensten/",
+      "field": "fixed",
+      "href": "/nl/diensten/"
+    },
+    "4.heading": {
+      "text": "Waarom Bloodline",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "4.step-1-number": {
+      "text": "01",
+      "tag": "span, aria-hidden",
+      "element": "Step 1 number",
+      "field": "fixed"
+    },
+    "4.step-1-title": {
+      "text": "Directe lijnen, geen overdrachten",
+      "tag": "h3",
+      "element": "Step 1 title",
+      "field": "fixed"
+    },
+    "4.step-1-text": {
+      "text": "Eén strategische partner, één verantwoordelijk team",
+      "tag": "p",
+      "element": "Step 1 text",
+      "field": "fixed"
+    },
+    "4.step-2-number": {
+      "text": "02",
+      "tag": "span, aria-hidden",
+      "element": "Step 2 number",
+      "field": "fixed"
+    },
+    "4.step-2-title": {
+      "text": "Echte expertise in elke discipline",
+      "tag": "h3",
+      "element": "Step 2 title",
+      "field": "fixed"
+    },
+    "4.step-2-text": {
+      "text": "Specialistische diepgang in merk, creatie, performance, digital en productie",
+      "tag": "p",
+      "element": "Step 2 text",
+      "field": "fixed"
+    },
+    "4.step-3-number": {
+      "text": "03",
+      "tag": "span, aria-hidden",
+      "element": "Step 3 number",
+      "field": "fixed"
+    },
+    "4.step-3-title": {
+      "text": "Ervaring in elke fase",
+      "tag": "h3",
+      "element": "Step 3 title",
+      "field": "fixed"
+    },
+    "4.step-3-text": {
+      "text": "Senior betrokkenheid vanaf dag één",
+      "tag": "p",
+      "element": "Step 3 text",
+      "field": "fixed"
+    },
+    "4.step-4-number": {
+      "text": "04",
+      "tag": "span, aria-hidden",
+      "element": "Step 4 number",
+      "field": "fixed"
+    },
+    "4.step-4-title": {
+      "text": "Gebouwd voor de lange termijn en voor resultaat",
+      "tag": "h3",
+      "element": "Step 4 title",
+      "field": "fixed"
+    },
+    "4.step-4-text": {
+      "text": "Heldere prioriteiten, meetbare voortgang, een langdurig partnerschap",
+      "tag": "p",
+      "element": "Step 4 text",
+      "field": "fixed"
+    },
+    "5.heading": {
+      "text": "De groep in cijfers",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "5.intro": {
+      "text": "Elk label brengt zijn eigen expertise, team en cultuur mee, en samen werken we als één toegewijde groep.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "5.figure-1": {
+      "text": "05",
+      "tag": "b",
+      "element": "Figure 1",
+      "field": "CT4 count"
+    },
+    "5.figure-1-label": {
+      "text": "gespecialiseerde labels",
+      "tag": "span",
+      "element": "Figure 1 label",
+      "field": "fixed"
+    },
+    "5.figure-2": {
+      "text": "[CONFIRM: 07]",
+      "tag": "b",
+      "element": "Figure 2",
+      "field": "fixed"
+    },
+    "5.figure-2-label": {
+      "text": "kantoren in Nederland, Spanje en Zuid-Afrika",
+      "tag": "span",
+      "element": "Figure 2 label",
+      "field": "fixed"
+    },
+    "5.figure-3": {
+      "text": "[CONFIRM: 43]",
+      "tag": "b",
+      "element": "Figure 3",
+      "field": "fixed"
+    },
+    "5.figure-3-label": {
+      "text": "specialisten in één team",
+      "tag": "span",
+      "element": "Figure 3 label",
+      "field": "fixed"
+    },
+    "5.figure-4": {
+      "text": "[CONFIRM: 20+]",
+      "tag": "b",
+      "element": "Figure 4",
+      "field": "fixed"
+    },
+    "5.figure-4-label": {
+      "text": "jaar zoekexpertise bij Aspen Digital en Rank Monitor",
+      "tag": "span",
+      "element": "Figure 4 label",
+      "field": "fixed"
+    },
+    "5.figure-5": {
+      "text": "[CONFIRM: 30+]",
+      "tag": "b",
+      "element": "Figure 5",
+      "field": "fixed"
+    },
+    "5.figure-5-label": {
+      "text": "creators bij Digitl Sky",
+      "tag": "span",
+      "element": "Figure 5 label",
+      "field": "fixed"
+    },
+    "6.eyebrow": {
+      "text": "Onze waarden",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "6.heading": {
+      "text": "Zo werken we",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "6.card-1-tag": {
+      "text": "01 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 1 tag",
+      "field": "fixed"
+    },
+    "6.card-1-title": {
+      "text": "Een partner, geen leverancier",
+      "tag": "h3",
+      "element": "Card 1 title",
+      "field": "fixed"
+    },
+    "6.card-1-text": {
+      "text": "We werken niet transactioneel. We werken als partners naast onze klanten: we nemen eigenaarschap en geven om het resultaat en de mensen erachter. Dat betekent eerlijk advies, heldere verwachtingen en doen wat op de lange termijn goed is, ook als dat betekent dat we nee zeggen.",
+      "tag": "p",
+      "element": "Card 1 text",
+      "field": "fixed"
+    },
+    "6.card-2-tag": {
+      "text": "02 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 2 tag",
+      "field": "fixed"
+    },
+    "6.card-2-title": {
+      "text": "Geen onzin, geen politiek",
+      "tag": "h3",
+      "element": "Card 2 title",
+      "field": "fixed"
+    },
+    "6.card-2-text": {
+      "text": "We houden het simpel. Geen interne politiek, geen opgeblazen presentaties, geen loze beloftes. Gewoon heldere plannen, heldere communicatie en werk dat resultaat oplevert.",
+      "tag": "p",
+      "element": "Card 2 text",
+      "field": "fixed"
+    },
+    "6.card-3-tag": {
+      "text": "03 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 3 tag",
+      "field": "fixed"
+    },
+    "6.card-3-title": {
+      "text": "Klanten als familie",
+      "tag": "h3",
+      "element": "Card 3 title",
+      "field": "fixed"
+    },
+    "6.card-3-text": {
+      "text": "We geven om de mensen met wie we werken. Klanten voelen zich bij ons nooit zomaar een project, en onze teams zijn gebouwd op vertrouwen, verantwoordelijkheid en wederzijds respect. Die houding zie je terug in hoe we samenwerken, hoe we communiceren en hoe we er staan als het erop aankomt.",
+      "tag": "p",
+      "element": "Card 3 text",
+      "field": "fixed"
+    },
+    "6.card-4-tag": {
+      "text": "04 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 4 tag",
+      "field": "fixed"
+    },
+    "6.card-4-title": {
+      "text": "Eén verbonden team",
+      "tag": "h3",
+      "element": "Card 4 title",
+      "field": "fixed"
+    },
+    "6.card-4-text": {
+      "text": "Veel bedrijven vragen om geïntegreerd werk, maar eindigen met versnippering: te veel schakels, te weinig eigenaarschap. De structuur van Bloodline is gebouwd om dat te voorkomen. Je krijgt één aanspreekpunt en directe toegang tot specialistische teams die dagelijks samenwerken, op één lijn van strategie tot uitvoering.",
+      "tag": "p",
+      "element": "Card 4 text",
+      "field": "fixed"
+    },
+    "6.card-5-tag": {
+      "text": "05 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 5 tag",
+      "field": "fixed"
+    },
+    "6.card-5-title": {
+      "text": "Strategie en uitvoering",
+      "tag": "h3",
+      "element": "Card 5 title",
+      "field": "fixed"
+    },
+    "6.card-5-text": {
+      "text": "Goede ideeën tellen pas als ze in de echte wereld landen. We combineren strategische richting, creatief denken en praktische uitvoering, zodat elk contactmoment consistent voelt en elke inspanning bijdraagt aan groei.",
+      "tag": "p",
+      "element": "Card 5 text",
+      "field": "fixed"
+    },
+    "7.eyebrow": {
+      "text": "De groep",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "7.heading": {
+      "text": "Onze specialistische labels",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "7.card-tag-pattern": {
+      "text": "{two-digit position} / {discipline line}",
+      "tag": "span",
+      "element": "Card tag pattern",
+      "field": "CT4.discipline_line"
+    },
+    "7.card-badge": {
+      "text": "{countries, joined with commas}",
+      "tag": "span",
+      "element": "Card badge",
+      "field": "CT4.countries"
+    },
+    "7.card-heading": {
+      "text": "{label name}",
+      "tag": "h3",
+      "element": "Card heading",
+      "field": "CT4.name"
+    },
+    "7.card-tagline": {
+      "text": "{label tagline}",
+      "tag": "p",
+      "element": "Card tagline",
+      "field": "CT4.tagline"
+    },
+    "7.aspen-digital-discipline-line": {
+      "text": "SEO & SEA",
+      "tag": "span",
+      "element": "Aspen Digital discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.aspen-digital-countries": {
+      "text": "Nederland",
+      "tag": "span",
+      "element": "Aspen Digital countries",
+      "field": "CT4.countries"
+    },
+    "7.aspen-digital-tagline": {
+      "text": "Verborgen potentieel ontdekken met data",
+      "tag": "p",
+      "element": "Aspen Digital tagline",
+      "field": "CT4.tagline"
+    },
+    "7.bloodline-apps-discipline-line": {
+      "text": "UX/UI-design",
+      "tag": "span",
+      "element": "Bloodline Apps discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.bloodline-apps-countries": {
+      "text": "Zuid-Afrika, Nederland",
+      "tag": "span",
+      "element": "Bloodline Apps countries",
+      "field": "CT4.countries"
+    },
+    "7.bloodline-apps-tagline": {
+      "text": "Focus op mensgericht ontwerp en AI",
+      "tag": "p",
+      "element": "Bloodline Apps tagline",
+      "field": "CT4.tagline"
+    },
+    "7.digitl-sky-discipline-line": {
+      "text": "Content",
+      "tag": "span",
+      "element": "Digitl Sky discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.digitl-sky-countries": {
+      "text": "Zuid-Afrika",
+      "tag": "span",
+      "element": "Digitl Sky countries",
+      "field": "CT4.countries"
+    },
+    "7.digitl-sky-tagline": {
+      "text": "Data en inzichten vertaald naar storytelling die presteert",
+      "tag": "p",
+      "element": "Digitl Sky tagline",
+      "field": "CT4.tagline"
+    },
+    "7.vandenbusken-discipline-line": {
+      "text": "Strategie & merk",
+      "tag": "span",
+      "element": "vandenbusken discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.vandenbusken-countries": {
+      "text": "Nederland",
+      "tag": "span",
+      "element": "vandenbusken countries",
+      "field": "CT4.countries"
+    },
+    "7.vandenbusken-tagline": {
+      "text": "Strategische groei met pragmatische campagnes",
+      "tag": "p",
+      "element": "vandenbusken tagline",
+      "field": "CT4.tagline"
+    },
+    "7.rank-monitor-discipline-line": {
+      "text": "SEO & data",
+      "tag": "span",
+      "element": "Rank Monitor discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.rank-monitor-countries": {
+      "text": "Nederland, Spanje, Zuid-Afrika",
+      "tag": "span",
+      "element": "Rank Monitor countries",
+      "field": "CT4.countries"
+    },
+    "7.rank-monitor-tagline": {
+      "text": "Zoekdata en inzicht in je concurrentie",
+      "tag": "p",
+      "element": "Rank Monitor tagline",
+      "field": "CT4.tagline"
+    },
+    "8.eyebrow": {
+      "text": "Cases",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "8.heading": {
+      "text": "Gebouwd voor langdurige partnerschappen",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "8.client-logo-alt": {
+      "text": "{client name}",
+      "tag": "img alt",
+      "element": "Client logo alt",
+      "field": "CT6.client_name"
+    },
+    "8.case-card-client": {
+      "text": "{client name}",
+      "tag": "p",
+      "element": "Case card client",
+      "field": "CT2.client_name"
+    },
+    "8.case-card-title": {
+      "text": "{card title}",
+      "tag": "h3",
+      "element": "Case card title",
+      "field": "CT2.card_title"
+    },
+    "8.case-card-discipline": {
+      "text": "{primary discipline name}",
+      "tag": "p",
+      "element": "Case card discipline",
+      "field": "CT1.name"
+    },
+    "9.heading-styled-as-eyebrow": {
+      "text": "Over Bloodline Group",
+      "tag": "h2",
+      "element": "Heading styled as eyebrow",
+      "field": "fixed"
+    },
+    "9.statement": {
+      "text": "Bloodline is gebouwd op een eenvoudige waarheid: we zijn verbonden door meer dan werk.",
+      "tag": "p.stmt",
+      "element": "Statement",
+      "field": "fixed"
+    },
+    "9.column-1": {
+      "text": "We zijn een familie van specialisten, gevormd door gedeelde waarden en een mentaliteit van vertrouwen, eerlijkheid en gezamenlijke ambitie. Elk label brengt zijn eigen expertise, team en cultuur mee, en samen werken we als één toegewijde groep.",
+      "tag": "p",
+      "element": "Column 1",
+      "field": "fixed"
+    },
+    "9.column-2": {
+      "text": "Je krijgt een full service marketingbureau met specialistische diepgang en snelheid, en een relatie die persoonlijk en dichtbij blijft.",
+      "tag": "p",
+      "element": "Column 2",
+      "field": "fixed"
+    }
+  },
+  "legal": {
+    "1.heading": {
+      "text": "Privacybeleid",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.last-updated-label": {
+      "text": "Laatst bijgewerkt: {date}",
+      "tag": "p",
+      "element": "Last updated label",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "In dit privacybeleid lees je hoe Bloodline persoonsgegevens verzamelt, gebruikt en beschermt, ook de gegevens die je via ons contactformulier stuurt en de cookies die we na je toestemming plaatsen.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "1.contact-heading": {
+      "text": "Vragen over je privacy",
+      "tag": "h2",
+      "element": "Contact heading",
+      "field": "fixed"
+    },
+    "1.contact-line": {
+      "text": "Heb je vragen over dit privacybeleid of over je persoonsgegevens? Mail ons op info@bloodline.agency.",
+      "tag": "p",
+      "element": "Contact line",
+      "field": "fixed"
+    },
+    "1.contact-email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Contact email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "2.heading": {
+      "text": "Voorwaarden",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "2.last-updated-label": {
+      "text": "Laatst bijgewerkt: {date}",
+      "tag": "p",
+      "element": "Last updated label",
+      "field": "fixed"
+    },
+    "2.intro-option-a-website-terms": {
+      "text": "Deze voorwaarden gelden voor je gebruik van de website van Bloodline.",
+      "tag": "p",
+      "element": "Intro, option A, website terms",
+      "field": "fixed"
+    },
+    "2.intro-option-b-general-terms-and-conditions": {
+      "text": "Dit zijn de algemene voorwaarden die gelden voor de diensten van Bloodline.",
+      "tag": "p",
+      "element": "Intro, option B, general terms and conditions",
+      "field": "fixed"
+    },
+    "2.contact-heading": {
+      "text": "Vragen over deze voorwaarden",
+      "tag": "h2",
+      "element": "Contact heading",
+      "field": "fixed"
+    },
+    "2.contact-line": {
+      "text": "Heb je vragen over deze voorwaarden? Mail ons op info@bloodline.agency.",
+      "tag": "p",
+      "element": "Contact line",
+      "field": "fixed"
+    },
+    "2.contact-email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Contact email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    }
+  },
+  "services": {
+    "1.heading": {
+      "text": "Onze diensten",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro-paragraph-1": {
+      "text": "Onze online marketing diensten draaien om één doel: betekenisvolle, duurzame groei.",
+      "tag": "p",
+      "element": "Intro paragraph 1",
+      "field": "fixed"
+    },
+    "1.intro-paragraph-2": {
+      "text": "Om dat waar te maken, werken we als Bloodline: een groep gespecialiseerde labels die samenwerken als één team. Je krijgt de wendbaarheid en diepgang van specialisten zonder de versnippering van losse bureaus, met helder eigenaarschap per discipline en één geïntegreerd plan voor merk, creatie, marketing, productie en technologie.",
+      "tag": "p",
+      "element": "Intro paragraph 2",
+      "field": "fixed"
+    },
+    "2.section-heading": {
+      "text": "Zes disciplines, één plan",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "2.teaser-heading-linked-to-the-service-page": {
+      "text": "{service name}",
+      "tag": "h3",
+      "element": "Teaser heading, linked to the service page",
+      "field": "CT1.name"
+    },
+    "2.teaser-line": {
+      "text": "{subtitle line}",
+      "tag": "p",
+      "element": "Teaser line",
+      "field": "CT1.subtitle"
+    },
+    "2.teaser-list": {
+      "text": "{the first three key services}",
+      "tag": "li",
+      "element": "Teaser list",
+      "field": "CT1.key_services"
+    },
+    "3.section-heading": {
+      "text": "Hoe de disciplines samenhangen",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "3.paragraph-1": {
+      "text": "De meeste groeivragen raken meer dan één discipline. Een nieuwe positionering heeft campagnes nodig die haar dragen. Campagnes hebben content nodig, en een website die converteert. Een groeiende roadmap vraagt om ontwikkelcapaciteit die het tempo bijhoudt.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "3.paragraph-2": {
+      "text": "Bij Bloodline werken de specialisten voor elk onderdeel al dagelijks samen. Onze client success managers houden strategie en uitvoering op één lijn over de labels heen, zodat het plan dat je afspreekt ook het plan is dat wordt uitgevoerd. Je hebt één aanspreekpunt, met de juiste specialisten erachter.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "3.paragraph-3": {
+      "text": "Lees hoe ons marketingadvies een geïntegreerd plan op koers houdt.",
+      "tag": "p",
+      "element": "Paragraph 3",
+      "field": "fixed"
+    },
+    "3.link-in-paragraph-3": {
+      "text": "ons marketingadvies",
+      "tag": "a",
+      "element": "Link in paragraph 3, to /nl/diensten/marketingadvies/",
+      "field": "fixed",
+      "href": "/nl/diensten/marketingadvies/"
+    },
+    "4.section-heading": {
+      "text": "Geselecteerde cases",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "4.section-intro": {
+      "text": "Drie voorbeelden van disciplines die samenwerken voor één klant.",
+      "tag": "p",
+      "element": "Section intro",
+      "field": "fixed"
+    },
+    "6.key-services-heading": {
+      "text": "Kerndiensten",
+      "tag": "h2",
+      "element": "Key services heading",
+      "field": "fixed"
+    },
+    "6.ideal-for-heading-shown-only-when-the-list-has-items": {
+      "text": "Ideaal voor",
+      "tag": "h2",
+      "element": "Ideal for heading, shown only when the list has items",
+      "field": "fixed"
+    },
+    "6.process-heading": {
+      "text": "Onze werkwijze",
+      "tag": "h2",
+      "element": "Process heading",
+      "field": "fixed"
+    },
+    "6.process-step-number": {
+      "text": "{two-digit step number}",
+      "tag": "span, aria-hidden",
+      "element": "Process step number",
+      "field": "fixed"
+    },
+    "6.who-delivers-it-heading": {
+      "text": "Wie het werk doet",
+      "tag": "h2",
+      "element": "Who delivers it heading",
+      "field": "fixed"
+    },
+    "6.who-delivers-it-intro": {
+      "text": "Deze labels leiden het werk, met de rest van de groep binnen handbereik als je plan meer vraagt.",
+      "tag": "p",
+      "element": "Who delivers it intro",
+      "field": "fixed"
+    },
+    "6.label-name": {
+      "text": "{label name}",
+      "tag": "h3",
+      "element": "Label name",
+      "field": "CT4.name"
+    },
+    "6.label-discipline-line": {
+      "text": "{discipline line}",
+      "tag": "p",
+      "element": "Label discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "6.label-link": {
+      "text": "Over {label name}",
+      "tag": "a",
+      "element": "Label link, to /nl/over-ons/#{anchor id}",
+      "field": "fixed",
+      "href": "/nl/over-ons/#{anchor"
+    },
+    "6.related-case-studies-heading-hidden-when-there-are-none": {
+      "text": "Gerelateerde cases",
+      "tag": "h2",
+      "element": "Related case studies heading, hidden when there are none",
+      "field": "fixed"
+    }
+  },
+  "team": {
+    "1.heading": {
+      "text": "Maak kennis met het team",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Dit is het team van Bloodline: de specialisten achter onze labels. Filter op label en zie met wie je zou samenwerken.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.filter-group-name": {
+      "text": "Filter het team op label",
+      "tag": "nav aria-label",
+      "element": "Filter group name",
+      "field": "fixed"
+    },
+    "2.first-chip-to-the-unfiltered-page": {
+      "text": "Alle",
+      "tag": "a",
+      "element": "First chip, to the unfiltered page",
+      "field": "fixed"
+    },
+    "2.label-chip-to-label-anchor-id": {
+      "text": "{label name}",
+      "tag": "a",
+      "element": "Label chip, to ?label={anchor id}",
+      "field": "CT4.name"
+    },
+    "2.result-line-visually-hidden-announced-after-filtering": {
+      "text": "Het team van {label name} wordt getoond",
+      "tag": "p",
+      "element": "Result line, visually hidden, announced after filtering",
+      "field": "fixed"
+    },
+    "2.result-line-for-all-visually-hidden": {
+      "text": "Het hele team wordt getoond",
+      "tag": "p",
+      "element": "Result line for All, visually hidden",
+      "field": "fixed"
+    },
+    "3.group-heading": {
+      "text": "{label name}",
+      "tag": "h2",
+      "element": "Group heading",
+      "field": "CT4.name"
+    },
+    "3.group-link": {
+      "text": "Over {label name}",
+      "tag": "a",
+      "element": "Group link, to /nl/over-ons/#{anchor id}",
+      "field": "fixed",
+      "href": "/nl/over-ons/#{anchor"
+    },
+    "3.photo-alt-default-pattern": {
+      "text": "{first name} {surname}, {role}",
+      "tag": "img alt",
+      "element": "Photo alt, default pattern",
+      "field": "CT5.photo_alt"
+    },
+    "3.name": {
+      "text": "{first name} {surname}",
+      "tag": "h3",
+      "element": "Name",
+      "field": "CT5.first_name, CT5.surname"
+    },
+    "3.role": {
+      "text": "{role}",
+      "tag": "p",
+      "element": "Role",
+      "field": "CT5.role"
+    },
+    "3.location-only-when-set": {
+      "text": "{city}",
+      "tag": "p",
+      "element": "Location, only when set",
+      "field": "CT7.display_name"
+    }
+  },
+  "thank-you": {
+    "1.heading": {
+      "text": "Je bericht is onderweg",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.confirmation": {
+      "text": "Bedankt voor je bericht. We hebben het ontvangen.",
+      "tag": "p",
+      "element": "Confirmation",
+      "field": "fixed"
+    },
+    "2.section-heading": {
+      "text": "Wat gebeurt er nu?",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "2.next-step": {
+      "text": "Ons team reageert [CONFIRM: binnen één werkdag] persoonlijk op je bericht.",
+      "tag": "p",
+      "element": "Next step",
+      "field": "fixed",
+      "ifNotConfirmed": "Ons team reageert persoonlijk op je bericht."
+    },
+    "3.link-1": {
+      "text": "Terug naar home",
+      "tag": "a.v2-btn",
+      "element": "Link 1, to /nl/",
+      "field": "fixed",
+      "href": "/nl/"
+    },
+    "3.link-2": {
+      "text": "Lees onze cases",
+      "tag": "a.v2-ghost",
+      "element": "Link 2, to /nl/cases/",
+      "field": "fixed",
+      "href": "/nl/cases/"
+    }
+  }
+}

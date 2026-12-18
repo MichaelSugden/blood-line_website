@@ -2,6 +2,7 @@ import { type Database, schema } from "@workspace/db";
 import type { Locale } from "@workspace/i18n";
 import { and, eq, inArray } from "drizzle-orm";
 import en from "../generated/fixed-copy.en.json";
+import nl from "../generated/fixed-copy.nl.json";
 import type { CatalogEntry, FixedCatalog } from "../copy/catalog";
 import { confirmPlain, hasConfirm } from "../rich-text/confirm";
 import { type ConfirmMode, renderRichText } from "../rich-text/render";
@@ -30,8 +31,8 @@ export type MediaView = {
   sources: MediaSource[];
 };
 
-// Fixed page copy per locale (generated from docs/copy; the Dutch catalog arrives with batch B4).
-const CATALOGS: Partial<Record<Locale, FixedCatalog>> = { en: en as FixedCatalog };
+// Fixed page copy per locale (generated from docs/copy/<locale>/ by the catalog script).
+const CATALOGS: Record<Locale, FixedCatalog> = { en: en as FixedCatalog, nl: nl as FixedCatalog };
 
 export function fixedCopy(locale: Locale, page: string): Record<string, CatalogEntry> {
   const entries = CATALOGS[locale]?.[page];

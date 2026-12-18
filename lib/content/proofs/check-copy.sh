@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Proves the copy gate: the real English copy passes with 797 lines; planted defects in copies of it each fail
-# for their own reason; the Dutch copy parses with the same parser. Declared cases: 10.
+# for their own reason; the Dutch copy parses, maps and matches its committed catalog. Declared cases: 11.
 set -u
 cd "$(dirname "$0")/.."
-DECLARED=10
+DECLARED=11
 CASES=0
 FAILED=0
 TSX=../../node_modules/.bin/tsx
@@ -60,7 +60,12 @@ expect "line no mapper uses" 1 "is used by no mapper" -- --dir "$D" --expect 798
 D=$(fixture drift thank-you.md 's/Return home/Back home/') || exit 2
 expect "catalog differs from copy" 1 "FAIL | catalog" -- --dir "$D" --expect 797
 
-expect "Dutch copy parses and maps" 0 "PASS | 796 shipping lines parsed" -- --dir "$NL" --locale nl --no-catalog
+expect "Dutch copy parses, maps and matches its catalog" 0 "catalog | fixed-copy.nl.json matches the copy files" -- --dir "$NL" --locale nl --expect 796
+
+cp -R "$NL" "$WORK/nl-drift"
+perl -0pi -e 's/Terug naar home/Terug naar de home/' "$WORK/nl-drift/thank-you.md"
+if cmp -s "$NL/thank-you.md" "$WORK/nl-drift/thank-you.md"; then echo "ERROR | fixture nl-drift did not change thank-you.md"; exit 2; fi
+expect "Dutch catalog differs from copy" 1 "FAIL | catalog | fixed-copy.nl.json" -- --dir "$WORK/nl-drift" --locale nl
 
 cp -R "$NL" "$WORK/nl-nosource"
 perl -0pi -e 's/^- Source: .*\n//m' "$WORK/nl-nosource/home.md"

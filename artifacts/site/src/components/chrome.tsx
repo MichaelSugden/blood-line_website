@@ -17,7 +17,22 @@ const navHref = (key: NavKey, locale: Locale) => FIXED_PATHS[key][locale];
 
 const DRAWER_ID = "site-menu";
 
-export function Header({ g, locale, nav }: { g: GlobalData; locale: Locale; nav: NavKey | null }) {
+// Language switch (global.md section 3): the current language, then a link to the same page in the other one.
+function LanguageSwitch({ g, alternate }: { g: GlobalData; alternate: { locale: Locale; href: string } }) {
+  const c = g.copy;
+  return (
+    <nav className="v2-lang" aria-label={c["3.switch-group-name"]?.text}>
+      <span aria-current="true">
+        <Copy c={c["3.current-language"]} />
+      </span>
+      <a href={alternate.href} lang={alternate.locale} hrefLang={alternate.locale} aria-label={c["3.other-language-accessible-name"]?.text}>
+        <Copy c={c["3.other-language"]} />
+      </a>
+    </nav>
+  );
+}
+
+export function Header({ g, locale, nav, alternate }: { g: GlobalData; locale: Locale; nav: NavKey | null; alternate: { locale: Locale; href: string } }) {
   const c = g.copy;
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLAnchorElement>(null);
@@ -55,6 +70,7 @@ export function Header({ g, locale, nav }: { g: GlobalData; locale: Locale; nav:
           ))}
         </nav>
         <div className="v2-hside">
+          <LanguageSwitch g={g} alternate={alternate} />
           {linkedIn ? (
             <a className="v2-round" href={linkedIn} aria-label={c["1.linkedin-icon-link-name"]?.text}>
               <LinkedIn />

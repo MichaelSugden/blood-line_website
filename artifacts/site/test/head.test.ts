@@ -14,6 +14,7 @@ const head: HeadInfo = {
   ogImage: null,
   preloadImage: null,
   schema: { type: "contact" },
+  alternates: null,
 };
 const page = {
   locale: "en",
@@ -57,8 +58,22 @@ test("head: placeholders lose their brackets; canonical only on 200; GTM only wi
   assert.ok(html.includes('<link rel="canonical" href="https://example.test/contact/" />'));
   assert.ok(!buildHead(env, page, head, 404).includes("canonical"));
   assert.ok(!html.includes("googletagmanager"));
+  const prod = { ...env, indexable: true };
   const withId = { ...page, gtmId: "GTM-ABC1234" } as PageData;
-  assert.ok(!buildHead(env, withId, head, 200).includes("googletagmanager"), "no consent yet");
-  assert.ok(buildHead(env, { ...withId, consent: { analytics: true } } as PageData, head, 200).includes("googletagmanager"));
-  assert.ok(!buildHead(env, { ...page, gtmId: "GTM-1');alert(1)//", consent: { analytics: true } } as PageData, head, 200).includes("googletagmanager"));
+  const accepted = { ...withId, consent: { analytics: true } } as PageData;
+  assert.ok(!buildHead(prod, withId, head, 200).includes("googletagmanager"), "no consent yet");
+  assert.ok(buildHead(prod, accepted, head, 200).includes("googletagmanager"));
+  assert.ok(!buildHead(env, accepted, head, 200).includes("googletagmanager"), "never on a non-indexable host");
+  assert.ok(!buildHead(prod, { ...page, gtmId: "GTM-1');alert(1)//", consent: { analytics: true } } as PageData, head, 200).includes("googletagmanager"));
+});
+
+test("hreflang: the pair plus x-default to English, absolute; none without a pair or off a 200", () => {
+  const prod = { ...env, indexable: true };
+  const paired: HeadInfo = { ...head, alternates: [{ locale: "en", path: "/contact/" }, { locale: "nl", path: "/nl/contact/" }] };
+  const html = buildHead(prod, page, paired, 200);
+  const links = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)" \/>/g)].map((m) => `${m[1]} ${m[2]}`);
+  assert.deepEqual(links, ["en https://example.test/contact/", "nl https://example.test/nl/contact/", "x-default https://example.test/contact/"]);
+  assert.ok(html.includes('<meta property="og:locale:alternate" content="nl_NL" />'));
+  assert.ok(!buildHead(prod, page, head, 200).includes("hreflang"), "known-bad guard: no alternates, no tags");
+  assert.ok(!buildHead(prod, page, paired, 404).includes("hreflang"));
 });

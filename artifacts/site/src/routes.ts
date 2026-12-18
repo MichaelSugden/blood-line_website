@@ -14,54 +14,56 @@ import type {
   ServicesOverviewData,
   TeamData,
 } from "@workspace/content";
-import { FIXED_PATHS, ITEM_PREFIXES, localeFromPath, type Locale } from "@workspace/i18n";
+import { FIXED_PATHS, ITEM_PREFIXES, LOCALES, localeFromPath, type Locale } from "@workspace/i18n";
 
-// Route table for the public site (sitemap.md). English routes are live; Dutch routes other than the home placeholder
-// arrive in batch B4.
+// Route table for the public site (sitemap.md): English at the root, Dutch under /nl/ with Dutch paths.
+export type RouteId =
+  | "home"
+  | "services"
+  | "service"
+  | "about"
+  | "team"
+  | "caseStudies"
+  | "caseStudy"
+  | "blog"
+  | "post"
+  | "contact"
+  | "thankYou"
+  | "privacy"
+  | "terms"
+  | "notFound";
+
 export type Route =
-  | { id: "home" }
-  | { id: "services" }
-  | { id: "service"; slug: string }
-  | { id: "about" }
-  | { id: "team" }
-  | { id: "caseStudies" }
-  | { id: "caseStudy"; slug: string }
-  | { id: "blog" }
-  | { id: "post"; slug: string }
-  | { id: "contact" }
-  | { id: "thankYou" }
-  | { id: "privacy" }
-  | { id: "terms" }
-  | { id: "nlPlaceholder" }
-  | { id: "notFound" };
+  | { id: Exclude<RouteId, "service" | "caseStudy" | "post" | "blog">; locale: Locale }
+  | { id: "service" | "caseStudy" | "post"; locale: Locale; slug: string }
+  // Blog index page n (technical SEO section 1: /blog/page/2/; page 1 has no /page/1/ URL).
+  | { id: "blog"; locale: Locale; page: number };
 
 const SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";
-const itemPattern = (prefix: string) => new RegExp(`^${prefix.replace(/\//g, "\\/")}(${SLUG})\\/$`);
+const esc = (p: string) => p.replace(/\//g, "\\/");
+const itemPattern = (prefix: string) => new RegExp(`^${esc(prefix)}(${SLUG})\\/$`);
+const pagePattern = (blog: string) => new RegExp(`^${esc(blog)}page\\/([1-9][0-9]{0,3})\\/$`);
+
+const FIXED_IDS = ["home", "services", "about", "team", "caseStudies", "blog", "contact", "thankYou", "privacy", "terms"] as const;
+const ITEM_IDS = ["service", "caseStudy", "post"] as const;
 
 export function matchRoute(pathname: string): Route {
-  const en = (key: keyof typeof FIXED_PATHS) => FIXED_PATHS[key].en === pathname;
-  if (en("home")) return { id: "home" };
-  if (en("services")) return { id: "services" };
-  if (en("about")) return { id: "about" };
-  if (en("team")) return { id: "team" };
-  if (en("caseStudies")) return { id: "caseStudies" };
-  if (en("blog")) return { id: "blog" };
-  if (en("contact")) return { id: "contact" };
-  if (en("thankYou")) return { id: "thankYou" };
-  if (en("privacy")) return { id: "privacy" };
-  if (en("terms")) return { id: "terms" };
-  if (pathname === FIXED_PATHS.home.nl) return { id: "nlPlaceholder" };
-  const items = [
-    ["service", ITEM_PREFIXES.service.en],
-    ["caseStudy", ITEM_PREFIXES.caseStudy.en],
-    ["post", ITEM_PREFIXES.post.en],
-  ] as const;
-  for (const [id, prefix] of items) {
-    const m = itemPattern(prefix).exec(pathname);
-    if (m?.[1]) return { id, slug: m[1] };
+  for (const locale of LOCALES) {
+    for (const id of FIXED_IDS) {
+      if (FIXED_PATHS[id][locale] === pathname) return id === "blog" ? { id, locale, page: 1 } : { id, locale };
+    }
+    const page = pagePattern(FIXED_PATHS.blog[locale]).exec(pathname);
+    if (page?.[1]) return { id: "blog", locale, page: Number(page[1]) };
+    for (const id of ITEM_IDS) {
+      const m = itemPattern(ITEM_PREFIXES[id][locale]).exec(pathname);
+      if (m?.[1]) return { id, locale, slug: m[1] };
+    }
   }
-  return { id: "notFound" };
+  return { id: "notFound", locale: localeFromPath(pathname) };
 }
+
+// Path of blog index page n in a locale.
+export const blogPagePath = (locale: Locale, page: number) => (page <= 1 ? FIXED_PATHS.blog[locale] : `${FIXED_PATHS.blog[locale]}page/${page}/`);
 
 export type NavKey = "home" | "services" | "caseStudies" | "about" | "team" | "contact";
 export type Crumb = { name: string; href?: string };
@@ -71,8 +73,9 @@ export type Consent = { analytics: boolean };
 export type Shell = {
   locale: Locale;
   path: string;
-  // Null on the Dutch placeholder pages until the Dutch copy is seeded (B4).
-  global: GlobalData | null;
+  global: GlobalData;
+  // Language switch: the counterpart page, or the other language's home when there is none (manager ruling, B4).
+  alternate: { locale: Locale; href: string };
   nav: NavKey | null;
   crumbs: Crumb[] | null;
   // Shared closing call to action; null on Contact, Thank you, Legal and 404. `href` carries ?service= on service pages.
@@ -98,8 +101,7 @@ export type Template =
   | { template: "contact"; data: ContactData; selected: string | null }
   | { template: "thankYou"; data: FixedPage }
   | { template: "legal"; data: LegalData; which: "privacy" | "terms"; updated: string | null }
-  | { template: "nlPlaceholder" }
-  | { template: "notFound"; data: FixedPage | null };
+  | { template: "notFound"; data: FixedPage };
 
 export type PageData = Shell & Template;
 

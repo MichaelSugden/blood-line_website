@@ -1,14 +1,15 @@
 import type { HomeData } from "@workspace/content";
 import { safeHref } from "@workspace/content/rich-text";
-import { FIXED_PATHS } from "@workspace/i18n";
 import { HeroCanvas } from "../components/hero-canvas";
 import { ArrowRight, ArrowUpRight } from "../components/icons";
 import { Copy, fill, Picture, plain, T } from "../components/text";
+import { usePaths } from "../locale";
 
 const two = (n: number) => String(n).padStart(2, "0");
 
 // T01, a port of the approved V2 home page (docs/design/mockup.html#v2) with content from the database.
 export function Home({ d, regionText }: { d: HomeData; regionText: { heading: string; cities: string }[] }) {
+  const paths = usePaths();
   const c = d.copy;
   return (
     <>
@@ -37,8 +38,8 @@ export function Home({ d, regionText }: { d: HomeData; regionText: { heading: st
               </a>
             </li>
           </ul>
-          <a className="v2-btn" href={FIXED_PATHS.contact.en}>
-            <Copy c={c["1.button-to-contact"]} /> <ArrowRight />
+          <a className="v2-btn" href={paths.contact}>
+            <Copy c={c["1.button"]} /> <ArrowRight />
           </a>
           <a className="v2-sub" href="#family">
             <Copy c={c["1.link-anchor-family"]} />
@@ -60,8 +61,8 @@ export function Home({ d, regionText }: { d: HomeData; regionText: { heading: st
                 <Copy c={c["2.intro"]} />
               </p>
             </div>
-            <a className="v2-more" href={FIXED_PATHS.team.en}>
-              <Copy c={c["2.link-to-about-us-meet-the-team"]} /> <ArrowUpRight />
+            <a className="v2-more" href={paths.team}>
+              <Copy c={c["2.link"]} /> <ArrowUpRight />
             </a>
           </div>
           <div className="v2-places">

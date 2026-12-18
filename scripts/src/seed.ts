@@ -1,5 +1,5 @@
 // Content seed (batch B2). Reads only scripts/seed-data/ and docs/copy/<locale>/, so it runs without the intake folder.
-// Usage: pnpm seed [--target dev|prod] [--expect-no-changes] [--skip-migrations]
+// Usage: pnpm seed [--target dev|prod] [--expect-no-changes] [--skip-migrations]. Seeds English and Dutch together.
 import path from "node:path";
 import { copyContent, loadCopyDir } from "@workspace/content/copy";
 import { closeDb, findRepoRoot, getDb, getPool, loadRootEnv, runMigrations } from "@workspace/db";
@@ -11,6 +11,9 @@ function arg(name: string): string | undefined {
   return i > 0 ? process.argv[i + 1] : undefined;
 }
 
+// Seeded locales, English first (lib/i18n LOCALES).
+const LOCALES = ["en", "nl"] as const;
+
 // Row floors after a seed (data-model.md section 8, plus the B2 tables).
 const FLOORS: Record<string, number> = {
   labels: 5,
@@ -19,10 +22,15 @@ const FLOORS: Record<string, number> = {
   case_studies: 7,
   team_members: 43,
   client_logos: 19,
-  posts: 2,
+  posts: 3,
   media: 35,
   redirects: 64,
-  fixed_page_translations: 11,
+  fixed_page_translations: 22,
+  service_translations: 12,
+  case_study_translations: 14,
+  label_translations: 10,
+  location_translations: 14,
+  post_translations: 4,
   site_settings: 1,
 };
 
@@ -30,23 +38,20 @@ async function main(): Promise<number> {
   loadRootEnv();
   const target = (arg("target") ?? "dev") as MediaEnv;
   if (target !== "dev" && target !== "prod") throw new Error("--target must be dev or prod");
-  const locale = arg("locale") ?? "en";
-  if (locale !== "en") {
-    console.log(`FAIL | seed | the ${locale} copy is not seeded in this batch (Dutch rows follow its copy gate, batch B4)`);
-    return 1;
-  }
   const expectNoChanges = process.argv.includes("--expect-no-changes");
 
   if (!process.argv.includes("--skip-migrations")) await runMigrations();
-  const copyDir = path.join(findRepoRoot() ?? ".", "docs/copy", locale);
-  const set = loadCopyDir(copyDir, locale);
-  const copy = copyContent(set);
-  console.log(`copy | ${set.lineCount} shipping lines parsed from docs/copy/${locale}`);
+  // English first: records are matched on English keys, and every other locale adds its translation rows.
+  const copies = LOCALES.map((locale) => {
+    const set = loadCopyDir(path.join(findRepoRoot() ?? ".", "docs/copy", locale), locale);
+    console.log(`copy | ${set.lineCount} shipping lines parsed from docs/copy/${locale}`);
+    return copyContent(set);
+  });
   const storage = createStorage(target);
   console.log(`storage | ${storage.backend} back end, prefix ${storage.env}/`);
 
   const started = Date.now();
-  const report = await getDb().transaction((tx) => seedContent(tx, storage, copy));
+  const report = await getDb().transaction((tx) => seedContent(tx, storage, copies));
   const secs = ((Date.now() - started) / 1000).toFixed(1);
 
   console.log("\ntable | inserted | updated | deleted | unchanged | kept (edited in admin)");

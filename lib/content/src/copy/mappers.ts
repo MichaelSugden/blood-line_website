@@ -84,8 +84,8 @@ export class Coverage {
   }
 }
 
-// The text the copy files mark as a note in the cover alt line (manager ruling E1).
-const COVER_ALT_NOTE = /^no cover chosen yet/;
+// The text the copy files mark as a note in the cover alt line (manager ruling E1), or a "{...}" template slot (Dutch B2).
+const COVER_ALT_NOTE = /^no cover chosen yet|^\{[^}]*\}$/;
 
 function seoFrom(header: CopyHeader | undefined, file: string): CopySeo {
   if (!header?.title || !header.metaDescription) throw new Error(`${file}: header lacks a title or meta description`);

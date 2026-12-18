@@ -1,9 +1,9 @@
 import type { ContactData, CopyView, GlobalData } from "@workspace/content";
-import { FIXED_PATHS } from "@workspace/i18n";
 import { PageHead } from "../components/blocks";
 import { ArrowRight } from "../components/icons";
 import { Copy, T } from "../components/text";
 import type { Crumb } from "../routes";
+import { usePaths } from "../locale";
 
 // A label such as "Name *": the asterisk is visual only (each required field carries `required`).
 function FieldLabel({ c, htmlFor }: { c: CopyView | undefined; htmlFor: string }) {
@@ -19,6 +19,7 @@ function FieldLabel({ c, htmlFor }: { c: CopyView | undefined; htmlFor: string }
 
 // T10 Contact. The form posts to /contact/ without scripts; the POST handler arrives in batch B5.
 export function Contact({ g, crumbs, d, selected }: { g: GlobalData; crumbs: Crumb[] | null; d: ContactData; selected: string | null }) {
+  const paths = usePaths();
   const c = d.copy;
   const countries: { code: string; name: string; cities: string[] }[] = [];
   for (const l of d.locations) {
@@ -44,7 +45,7 @@ export function Contact({ g, crumbs, d, selected }: { g: GlobalData; crumbs: Cru
                 <Copy c={c["1.call-line"]} />
               </p>
             </div>
-            <form className="v2-form" method="post" action={FIXED_PATHS.contact.en} aria-label={c["2.form-name"]?.text} style={{ marginTop: 40 }}>
+            <form className="v2-form" method="post" action={paths.contact} aria-label={c["2.form-name"]?.text} style={{ marginTop: 40 }}>
               <p className="note">
                 <Copy c={c["2.required-fields-note"]} />
               </p>
@@ -83,7 +84,7 @@ export function Contact({ g, crumbs, d, selected }: { g: GlobalData; crumbs: Cru
                 <textarea className="v2-input" id="f-message" name="message" maxLength={5000} aria-describedby="f-message-help" />
               </div>
               <p className="privacy">
-                <Copy c={c["2.privacy-line"]} link={c["2.privacy-link-to-privacy-policy"]} linkClass="v2-link" />
+                <Copy c={c["2.privacy-line"]} link={c["2.privacy-link"]} linkClass="v2-link" />
               </p>
               <button className="v2-btn" type="submit">
                 <Copy c={c["2.submit-button"]} /> <ArrowRight />

@@ -1,9 +1,9 @@
 import type { CaseCard, GlobalData, ServicePageData, ServicesOverviewData } from "@workspace/content";
-import { FIXED_PATHS } from "@workspace/i18n";
 import { CaseCardItem, H2, PageHead, Section } from "../components/blocks";
 import { ArrowUpRight } from "../components/icons";
 import { Copy, fill, plain, Rich, T } from "../components/text";
 import type { Crumb } from "../routes";
+import { usePaths } from "../locale";
 
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -62,7 +62,7 @@ export function ServicesOverview({ g, crumbs, d, cases }: { g: GlobalData; crumb
               <Copy c={c["3.paragraph-2"]} />
             </p>
             <p>
-              <Copy c={c["3.paragraph-3"]} link={c["3.link-in-paragraph-3-to-services-marketing-consultancy"]} linkClass="v2-link" />
+              <Copy c={c["3.paragraph-3"]} link={c["3.link-in-paragraph-3"]} linkClass="v2-link" />
             </p>
           </div>
         </div>
@@ -89,6 +89,7 @@ export function ServicesOverview({ g, crumbs, d, cases }: { g: GlobalData; crumb
 
 // T03 Service page.
 export function ServicePage({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] | null; d: ServicePageData }) {
+  const paths = usePaths();
   const c = d.copy;
   const s = d.service;
   return (
@@ -166,8 +167,8 @@ export function ServicePage({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] |
                 <p>
                   <T v={l.discipline} />
                 </p>
-                <a className="v2-more" href={`${FIXED_PATHS.about.en}#${l.key}`}>
-                  <Copy c={fill(c["6.label-link-to-about-us-anchor-id"], { "label name": plain(l.name) })} /> <ArrowUpRight />
+                <a className="v2-more" href={`${paths.about}#${l.key}`}>
+                  <Copy c={fill(c["6.label-link"], { "label name": plain(l.name) })} /> <ArrowUpRight />
                 </a>
               </li>
             ))}

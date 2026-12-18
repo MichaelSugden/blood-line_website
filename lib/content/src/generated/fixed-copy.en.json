@@ -12,28 +12,28 @@
       "element": "Text",
       "field": "fixed"
     },
-    "1.link-1-to": {
+    "1.link-1": {
       "text": "Home",
       "tag": "a",
       "element": "Link 1, to /",
       "field": "fixed",
       "href": "/"
     },
-    "1.link-2-to-services": {
+    "1.link-2": {
       "text": "Services",
       "tag": "a",
       "element": "Link 2, to /services/",
       "field": "fixed",
       "href": "/services/"
     },
-    "1.link-3-to-case-studies": {
+    "1.link-3": {
       "text": "Case studies",
       "tag": "a",
       "element": "Link 3, to /case-studies/",
       "field": "fixed",
       "href": "/case-studies/"
     },
-    "1.link-4-to-contact": {
+    "1.link-4": {
       "text": "Contact",
       "tag": "a",
       "element": "Link 4, to /contact/",
@@ -150,7 +150,7 @@
       "element": "Statement",
       "field": "fixed"
     },
-    "4.team-link-pattern-to-about-us-meet-the-team-label-anchor-id": {
+    "4.team-link-pattern": {
       "text": "Meet the {label name} team",
       "tag": "a",
       "element": "Team link pattern, to /about-us/meet-the-team/?label={anchor id}",
@@ -560,7 +560,7 @@
       "element": "Labels heading",
       "field": "fixed"
     },
-    "5.label-link-to-about-us-anchor-id": {
+    "5.label-link": {
       "text": "{label name}",
       "tag": "a",
       "element": "Label link, to /about-us/#{anchor id}",
@@ -713,7 +713,7 @@
       "element": "Privacy line",
       "field": "fixed"
     },
-    "2.privacy-link-to-privacy-policy": {
+    "2.privacy-link": {
       "text": "privacy policy",
       "tag": "a",
       "element": "Privacy link, to /privacy-policy/",
@@ -1267,7 +1267,7 @@
       "element": "Chip 2, anchor #cases",
       "field": "fixed"
     },
-    "1.button-to-contact": {
+    "1.button": {
       "text": "Connect with our team",
       "tag": "a.v2-btn",
       "element": "Button, to /contact/",
@@ -1298,7 +1298,7 @@
       "element": "Intro",
       "field": "fixed"
     },
-    "2.link-to-about-us-meet-the-team": {
+    "2.link": {
       "text": "Meet the team",
       "tag": "a",
       "element": "Link, to /about-us/meet-the-team/",
@@ -1389,7 +1389,7 @@
       "element": "Optional link line, only if SEO-Q14 is approved",
       "field": "fixed"
     },
-    "3.optional-link-text-to-services": {
+    "3.optional-link-text": {
       "text": "our services",
       "tag": "a",
       "element": "Optional link text, to /services/",
@@ -1984,7 +1984,7 @@
       "element": "Paragraph 3",
       "field": "fixed"
     },
-    "3.link-in-paragraph-3-to-services-marketing-consultancy": {
+    "3.link-in-paragraph-3": {
       "text": "our marketing consultancy",
       "tag": "a",
       "element": "Link in paragraph 3, to /services/marketing-consultancy/",
@@ -2051,7 +2051,7 @@
       "element": "Label discipline line",
       "field": "CT4.discipline_line"
     },
-    "6.label-link-to-about-us-anchor-id": {
+    "6.label-link": {
       "text": "About {label name}",
       "tag": "a",
       "element": "Label link, to /about-us/#{anchor id}",
@@ -2114,7 +2114,7 @@
       "element": "Group heading",
       "field": "CT4.name"
     },
-    "3.group-link-to-about-us-anchor-id": {
+    "3.group-link": {
       "text": "About {label name}",
       "tag": "a",
       "element": "Group link, to /about-us/#{anchor id}",
@@ -2172,14 +2172,14 @@
       "field": "fixed",
       "ifNotConfirmed": "Our team will get back to you personally."
     },
-    "3.link-1-to": {
+    "3.link-1": {
       "text": "Return home",
       "tag": "a.v2-btn",
       "element": "Link 1, to /",
       "field": "fixed",
       "href": "/"
     },
-    "3.link-2-to-case-studies": {
+    "3.link-2": {
       "text": "Read our case studies",
       "tag": "a.v2-ghost",
       "element": "Link 2, to /case-studies/",

@@ -1,8 +1,8 @@
 import type { BlogIndexData, GlobalData, PostCard, PostPageData } from "@workspace/content";
-import { FIXED_PATHS } from "@workspace/i18n";
 import { H2, PageHead, Section } from "../components/blocks";
 import { Copy, fill, Picture, plain, Rich, T } from "../components/text";
 import type { Crumb, PostDates } from "../routes";
+import { usePaths } from "../locale";
 
 function PostCardItem({ p, dates, level }: { p: PostCard; dates: PostDates; level: "h2" | "h3" }) {
   const Heading = level;
@@ -38,9 +38,10 @@ function PostCardItem({ p, dates, level }: { p: PostCard; dates: PostDates; leve
 
 // T08 Blog index: newest first, 12 per page (?page=n).
 export function BlogIndex({ g, crumbs, d, dates, page, pages }: { g: GlobalData; crumbs: Crumb[] | null; d: BlogIndexData; dates: PostDates; page: number; pages: number }) {
+  const paths = usePaths();
   const c = d.copy;
   const gc = g.copy;
-  const href = (n: number) => (n === 1 ? FIXED_PATHS.blog.en : `${FIXED_PATHS.blog.en}?page=${n}`);
+  const href = (n: number) => (n === 1 ? paths.blog : `${paths.blog}page/${n}/`);
   return (
     <>
       <PageHead g={g} crumbs={crumbs} h1={<Copy c={c["1.heading"]} />}>
@@ -61,7 +62,7 @@ export function BlogIndex({ g, crumbs, d, dates, page, pages }: { g: GlobalData;
           ) : (
             <p className="v2-empty">
               <Copy c={gc["8.blog-index-with-no-published-post-in-this-language"]} />{" "}
-              <a href={FIXED_PATHS.caseStudies.en}>
+              <a href={paths.caseStudies}>
                 <Copy c={gc["8.blog-index-link-under-the-empty-line"]} />
               </a>
             </p>

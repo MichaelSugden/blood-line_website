@@ -2,13 +2,18 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createApiRouter } from "@workspace/api-server";
-import { closeDb, getDb, loadRootEnv, runMigrations } from "@workspace/db";
+import { siteUrls } from "@workspace/content";
+import { closeDb, getDb, loadRootEnv, runMigrations, schema } from "@workspace/db";
 import { createStorage, StorageGuardError } from "@workspace/storage";
+import { LOCALES } from "@workspace/i18n";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import type { ViteDevServer } from "vite";
 import type { RenderContext, RenderResult, SiteEnv } from "./src/entry-server";
+import { robotsTxt, SITEMAP_FILES, sitemapFor, sitemapIndex } from "./src/server/machine";
+import { codeRule, legacyUploadPath, needsHostFix, normalisePath } from "./src/server/redirects";
 
 loadRootEnv();
 
@@ -69,11 +74,78 @@ async function main() {
   app.disable("x-powered-by");
   app.use(pinoHttp({ logger }));
 
-  // Non-production header on every response while SITE_INDEXABLE is not true (api-design.md section 2).
-  app.use((_req: Request, res: Response, next: NextFunction) => {
+  // Non-production header on every response while SITE_INDEXABLE is not true (api-design.md section 2); on production
+  // the API and the admin are never indexed (technical SEO section 5).
+  app.use((req: Request, res: Response, next: NextFunction) => {
     res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin" });
     if (!env.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
+    else if (/^\/admin(?:\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex, nofollow");
+    else if (/^\/api(?:\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex");
     next();
+  });
+
+  // Redirects before routing, at most one hop (technical SEO section 2.1): host and protocol, normalised path, table
+  // row, code rule, canonical form.
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    try {
+      const raw = req.originalUrl;
+      const q = raw.indexOf("?");
+      const path = q < 0 ? raw : raw.slice(0, q);
+      const query = q < 0 ? "" : raw.slice(q);
+      const isApi = /^\/api(?:\/|$)/.test(path);
+      const hostFix = env.indexable && !isApi && needsHostFix(env.siteUrl, req.headers.host, req.get("x-forwarded-proto"));
+      const origin = hostFix ? env.siteUrl : "";
+      const moved = (to: string, status = 301) => {
+        res.set("Cache-Control", "no-cache");
+        res.redirect(status, to);
+      };
+      const lookup = normalisePath(path);
+      if (lookup === null) return hostFix ? moved(origin + raw) : next();
+
+      const [row] = await db.select().from(schema.redirects).where(eq(schema.redirects.fromPath, lookup));
+      if (row) {
+        void db
+          .update(schema.redirects)
+          .set({ hits: sql`${schema.redirects.hits} + 1`, lastHitAt: new Date() })
+          .where(eq(schema.redirects.id, row.id))
+          .catch((err: unknown) => req.log.warn({ err }, "redirect hit not counted"));
+        if (row.statusCode === 410) return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
+        return moved(origin + row.toPath, row.statusCode);
+      }
+
+      const rule = codeRule(lookup);
+      if (rule?.kind === "gone") return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
+      if (rule?.kind === "moved") return moved(origin + rule.to);
+      if (rule?.kind === "upload") {
+        // An old upload goes to the same file under /media/ when it was migrated; otherwise it is gone (section 2.3).
+        const media = await db.select({ key: schema.media.storageKey, url: schema.media.legacyUrl }).from(schema.media).where(isNotNull(schema.media.legacyUrl));
+        const hit = media.find((m) => m.url && legacyUploadPath(m.url) === rule.path);
+        if (hit) return moved(`${origin}/media/${hit.key}`);
+        return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
+      }
+
+      if (hostFix || lookup !== path) return moved(origin + lookup + query);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // robots.txt and the XML sitemaps (technical SEO sections 5 and 6); no sitemap off production.
+  app.get("/robots.txt", (_req: Request, res: Response) => {
+    res.type("text/plain").set("Cache-Control", "no-cache").send(robotsTxt(env.siteUrl, env.indexable));
+  });
+  app.get(["/sitemap.xml", ...LOCALES.map((l) => SITEMAP_FILES[l])], async (req: Request, res: Response, next: NextFunction) => {
+    if (!env.indexable) return next();
+    try {
+      const urls = await siteUrls(db);
+      const locale = LOCALES.find((l) => SITEMAP_FILES[l] === req.path);
+      const body = locale ? sitemapFor(env.siteUrl, urls, locale) : sitemapIndex(env.siteUrl, urls);
+      res.type("application/xml").set("Cache-Control", "no-cache").send(body);
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use("/api", createApiRouter());

@@ -36,26 +36,34 @@ type SettingsSeed = { organizationName: string; publicEmail: string; sameAs: str
 
 export type SeedReport = { sync: Sync; media: MediaResult[]; warnings: string[] };
 
-const countryName = new Intl.DisplayNames(["en"], { type: "region" });
-// "Amsterdam, Hilversum and Valencia": the home card join rule (home.md section 2).
-const joinAnd = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+const countryName = (locale: string) => new Intl.DisplayNames([locale], { type: "region" });
+// "Amsterdam, Hilversum and Valencia" (home.md section 2); Dutch joins the last city with "en".
+const AND: Record<string, string> = { en: "and", nl: "en" };
+const joinAnd = (items: string[], locale: string) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${AND[locale]} ${items.at(-1)}`;
 
 function check(ok: boolean, message: string) {
   if (!ok) throw new Error(`copy and seed data disagree: ${message}`);
 }
 
-// Seeds every content table for one locale from the mapped copy and the committed seed-data files.
-export async function seedContent(db: Db, storage: Storage, copy: CopyContent): Promise<SeedReport> {
-  const locale = copy.locale as "en";
+type Loc = "en" | "nl";
+
+// Seeds every content table from the mapped copy of each locale (English first) and the committed seed-data files.
+export async function seedContent(db: Db, storage: Storage, copies: CopyContent[]): Promise<SeedReport> {
+  const copy = copies[0]!;
+  if (copy.locale !== "en") throw new Error("the English copy must come first");
+  const locales = copies.map((c) => c.locale as Loc);
   const sync = new Sync(db);
   const warnings: string[] = [];
   const pub = { status: "published" as const };
-  const catalog = copy.catalog;
-  const fixed = (page: string, key: string) => {
-    const entry = catalog[page]?.[key];
-    if (!entry) throw new Error(`catalog entry ${page} ${key} missing`);
+  const fixedIn = (c: CopyContent, page: string, key: string) => {
+    const entry = c.catalog[page]?.[key];
+    if (!entry) throw new Error(`catalog entry ${c.locale} ${page} ${key} missing`);
     return entry.text;
   };
+  // One value per locale, read from that locale's copy.
+  const perLocale = <T>(f: (c: CopyContent) => T): Record<string, T> => Object.fromEntries(copies.map((c) => [c.locale, f(c)]));
+  const caseCopy = (c: CopyContent, page: string) => c.caseStudies.find((x) => x.page === page) ?? fail(`no ${c.locale} copy for ${page}`);
 
   const labelsSeed = seedData<LabelSeed[]>("labels.json");
   const locationsSeed = seedData<LocationSeed[]>("locations.json");
@@ -78,28 +86,27 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
   };
   for (const l of labelsSeed) setAlt(l.logoFile, { decorative: true });
   for (const c of casesSeed) {
-    const cc = copy.caseStudies.find((x) => x.page === c.page) ?? fail(`no copy for ${c.page}`);
-    setAlt(c.cardFile, { decorative: false, alt: { [locale]: cc.heroAlt } });
+    setAlt(c.cardFile, { decorative: false, alt: perLocale((cp) => caseCopy(cp, c.page).heroAlt) });
     if (c.sectionImages) {
       for (const part of ["strategy", "results"] as const) {
-        const img = cc.sectionImages[part] ?? fail(`${c.page}: no ${part} image alt in the copy`);
-        setAlt(c.sectionImages[part], { decorative: false, alt: { [locale]: img.alt }, caption: { [locale]: img.caption } });
+        const img = (cp: CopyContent) => caseCopy(cp, c.page).sectionImages[part] ?? fail(`${c.page}: no ${part} image alt in the ${cp.locale} copy`);
+        setAlt(c.sectionImages[part], { decorative: false, alt: perLocale((cp) => img(cp).alt), caption: perLocale((cp) => img(cp).caption) });
       }
     }
   }
-  for (const l of logosSeed) setAlt(l.file, { decorative: false, alt: { [locale]: l.name } });
+  for (const l of logosSeed) setAlt(l.file, { decorative: false, alt: perLocale(() => l.name) });
   // The home page finds its fixed images by file name, so lib/content and the seed data must agree.
   check(
     JSON.stringify(Object.entries(FIXED_MEDIA)) === JSON.stringify(fixedMediaSeed.map((f) => [f.key, f.file])),
     "FIXED_MEDIA in lib/content differs from fixed-media.json",
   );
-  for (const f of fixedMediaSeed) setAlt(f.file, { decorative: false, alt: { [locale]: fixed("home", f.altKey) } });
+  for (const f of fixedMediaSeed) setAlt(f.file, { decorative: false, alt: perLocale((cp) => fixedIn(cp, "home", f.altKey)) });
 
   const mediaIds = new Map<string, string>();
   const media: MediaResult[] = [];
   for (const m of mediaSeed) {
     const alt = alts.get(m.file) ?? fail(`${m.file} is in media.json but no seeded record uses it`);
-    const r = await seedMedia(sync, db, storage, m, alt, [locale]);
+    const r = await seedMedia(sync, db, storage, m, alt, locales);
     mediaIds.set(m.file, r.id);
     media.push(r);
   }
@@ -122,26 +129,50 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
     }, { locked: editedInAdmin });
     labelIds.set(l.key, row.id as string);
     labelLocked.set(l.key, editedInAdmin(row));
-    await sync.row(
-      schema.labelTranslations,
-      "label_translations",
-      and(eq(schema.labelTranslations.labelId, row.id as string), eq(schema.labelTranslations.locale, locale)),
-      {
-        labelId: row.id,
-        locale,
-        discipline: lc.discipline,
-        tagline: lc.tagline,
-        description: lc.description,
-        websiteUrl: l.websiteUrl,
-        isPublished: true,
-      },
-      { locked: () => editedInAdmin(row) },
-    );
+    for (const cp of copies) {
+      const locale = cp.locale as Loc;
+      const t = cp.labels.find((x) => x.anchor === l.key) ?? fail(`label ${l.key} not in ${locale} about.md`);
+      check(t.name === lc.name, `label ${l.key} is named "${t.name}" in ${locale}, "${lc.name}" in en`);
+      await sync.row(
+        schema.labelTranslations,
+        "label_translations",
+        and(eq(schema.labelTranslations.labelId, row.id as string), eq(schema.labelTranslations.locale, locale)),
+        {
+          labelId: row.id,
+          locale,
+          discipline: t.discipline,
+          tagline: t.tagline,
+          description: t.description,
+          websiteUrl: l.websiteUrl,
+          isPublished: true,
+        },
+        { locked: () => editedInAdmin(row) },
+      );
+    }
   }
   const labelId = (key: string) => labelIds.get(key) ?? fail(`unknown label ${key}`);
   const labelByName = (name: string) => copy.labels.find((l) => l.name === name)?.anchor ?? fail(`no label named ${name}`);
 
-  // Locations, matched on the English city.
+  // Locations, matched on the English city. Other locales take the city names of their home card lines, in seed order;
+  // the display name is the city unless English writes it differently (Gqeberha, contact.md section 3).
+  const cityNames = new Map<string, Record<string, { city: string; displayName: string }>>();
+  for (const [region, card] of [
+    ["europe", "1"],
+    ["africa", "2"],
+  ] as const) {
+    const locs = locationsSeed.filter((l) => l.region === region);
+    for (const cp of copies) {
+      const line = fixedIn(cp, "home", `2.card-${card}-cities`);
+      const names = line.split(new RegExp(`, | ${AND[cp.locale]} `));
+      check(names.length === locs.length, `${cp.locale} home card ${card} lists ${names.length} cities, seed data ${locs.length}`);
+      locs.forEach((loc, i) => {
+        const city = names[i]!;
+        if (cp.locale === "en") check(city === loc.city, `home card ${card} city "${city}" vs "${loc.city}"`);
+        const displayName = loc.displayName === loc.city ? city : loc.displayName;
+        cityNames.set(loc.city, { ...cityNames.get(loc.city), [cp.locale]: { city, displayName } });
+      });
+    }
+  }
   const locationIds = new Map<string, string>();
   for (const loc of locationsSeed) {
     const [t] = await db
@@ -153,13 +184,16 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
       ? await sync.row(schema.locations, "locations", eq(schema.locations.id, t.locationId), values, { locked: editedInAdmin })
       : await sync.row(schema.locations, "locations", eq(schema.locations.id, crypto.randomUUID()), values);
     locationIds.set(loc.city, row.id as string);
-    await sync.row(
-      schema.locationTranslations,
-      "location_translations",
-      and(eq(schema.locationTranslations.locationId, row.id as string), eq(schema.locationTranslations.locale, locale)),
-      { locationId: row.id, locale, city: loc.city, displayName: loc.displayName, isPublished: true },
-      { locked: () => editedInAdmin(row) },
-    );
+    for (const locale of locales) {
+      const names = cityNames.get(loc.city)?.[locale] ?? fail(`no ${locale} name for ${loc.city}`);
+      await sync.row(
+        schema.locationTranslations,
+        "location_translations",
+        and(eq(schema.locationTranslations.locationId, row.id as string), eq(schema.locationTranslations.locale, locale)),
+        { locationId: row.id, locale, city: names.city, displayName: names.displayName, isPublished: true },
+        { locked: () => editedInAdmin(row) },
+      );
+    }
   }
   // Home cards: cities and countries of each region must read as the copy writes them.
   for (const [region, card] of [
@@ -167,16 +201,20 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
     ["africa", "2"],
   ] as const) {
     const locs = locationsSeed.filter((l) => l.region === region);
-    const cities = joinAnd(locs.map((l) => l.city));
-    check(fixed("home", `2.card-${card}-cities`) === cities, `home card ${card} cities "${cities}"`);
-    const countries = [...new Set(locs.map((l) => countryName.of(l.countryCode)))].join(", ");
-    check(fixed("home", `2.card-${card}-heading`) === countries, `home card ${card} countries "${countries}"`);
+    for (const cp of copies) {
+      const cities = joinAnd(locs.map((l) => cityNames.get(l.city)![cp.locale]!.city), cp.locale);
+      check(fixedIn(cp, "home", `2.card-${card}-cities`) === cities, `${cp.locale} home card ${card} cities "${cities}"`);
+      const countries = [...new Set(locs.map((l) => countryName(cp.locale).of(l.countryCode)))].join(", ");
+      check(fixedIn(cp, "home", `2.card-${card}-heading`) === countries, `${cp.locale} home card ${card} countries "${countries}"`);
+    }
   }
   // Label countries, as derived from location_labels, must read as the copy writes them.
   for (const l of labelsSeed) {
-    const lc = copy.labels.find((x) => x.anchor === l.key)!;
-    const names = l.countries.map((c) => countryName.of(c));
-    check(JSON.stringify(names) === JSON.stringify(lc.countries), `${l.key} countries ${names.join(", ")} vs ${lc.countries.join(", ")}`);
+    for (const cp of copies) {
+      const lc = cp.labels.find((x) => x.anchor === l.key)!;
+      const names = l.countries.map((c) => countryName(cp.locale).of(c));
+      check(JSON.stringify(names) === JSON.stringify(lc.countries), `${cp.locale} ${l.key} countries ${names.join(", ")} vs ${lc.countries.join(", ")}`);
+    }
   }
   // Which labels sit in which office is not in the intake: every office in the label's countries (worklog-b2.md).
   // location_labels owned per location: the labels in each office, with the label's country order as sort order.
@@ -189,13 +227,13 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
 
   // Services.
   const serviceIds = new Map<string, string>();
+  // Service names per locale, so a post's "related service" line finds its record in any language.
   const serviceByName = new Map<string, string>();
-  const contactOptions = Object.values(catalog.contact ?? {}).filter((e) => e.field === "CT1.form_option_label");
-  check(contactOptions.length === servicesSeed.length, "contact form options count");
+  const contactOptions = (cp: CopyContent) => Object.values(cp.catalog.contact ?? {}).filter((e) => e.field === "CT1.form_option_label");
+  for (const cp of copies) check(contactOptions(cp).length === servicesSeed.length, `${cp.locale} contact form options count`);
   for (const s of servicesSeed) {
     const sc = copy.services.find((x) => x.page === s.page) ?? fail(`no copy for ${s.page}`);
     check(sc.slug === s.key, `${s.page} slug ${sc.slug} is not the key ${s.key}`);
-    check(contactOptions[s.sortOrder]?.text === sc.formLabel, `${s.page} form option "${sc.formLabel}" differs from contact.md`);
     const row = await sync.row(schema.services, "services", eq(schema.services.key, s.key), {
       key: s.key,
       anchor: s.anchor,
@@ -205,32 +243,38 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
     }, { locked: editedInAdmin });
     const locked = () => editedInAdmin(row);
     serviceIds.set(s.key, row.id as string);
-    serviceByName.set(sc.name, s.key);
-    await sync.row(
-      schema.serviceTranslations,
-      "service_translations",
-      and(eq(schema.serviceTranslations.serviceId, row.id as string), eq(schema.serviceTranslations.locale, locale)),
-      {
-        serviceId: row.id,
-        locale,
-        slug: sc.slug,
-        name: sc.name,
-        // The copy has one name and one teaser line per service; short_name and summary take them (worklog-b2.md).
-        shortName: sc.name,
-        subtitle: sc.subtitle,
-        intro: sc.intro,
-        summary: sc.subtitle,
-        keyServices: sc.keyServices,
-        idealFor: sc.idealFor,
-        processSteps: sc.processSteps,
-        formLabel: sc.formLabel,
-        isPublished: true,
-        metaTitle: sc.metaTitle,
-        metaDescription: sc.metaDescription,
-        ogMediaId: null,
-      },
-      { locked },
-    );
+    for (const cp of copies) {
+      const locale = cp.locale as Loc;
+      const t = cp.services.find((x) => x.page === s.page) ?? fail(`no ${locale} copy for ${s.page}`);
+      check(contactOptions(cp)[s.sortOrder]?.text === t.formLabel, `${locale} ${s.page} form option "${t.formLabel}" differs from contact.md`);
+      serviceByName.set(t.name, s.key);
+      await sync.row(
+        schema.serviceTranslations,
+        "service_translations",
+        and(eq(schema.serviceTranslations.serviceId, row.id as string), eq(schema.serviceTranslations.locale, locale)),
+        {
+          serviceId: row.id,
+          locale,
+          slug: t.slug,
+          name: t.name,
+          // The copy has one name and one teaser line per service; short_name and summary take them (worklog-b2.md).
+          shortName: t.name,
+          subtitle: t.subtitle,
+          intro: t.intro,
+          summary: t.subtitle,
+          keyServices: t.keyServices,
+          idealFor: t.idealFor,
+          processSteps: t.processSteps,
+          formLabel: t.formLabel,
+          isPublished: true,
+          metaTitle: t.metaTitle,
+          metaDescription: t.metaDescription,
+          ogMediaId: null,
+        },
+        { locked },
+      );
+      for (const f of t.unstoredFallbacks) warnings.push(`fallback not stored (text field): ${locale} ${f}`);
+    }
     await sync.set(
       schema.serviceLabels,
       "service_labels",
@@ -240,7 +284,6 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
       ["serviceId", "labelId"],
       locked(),
     );
-    for (const f of sc.unstoredFallbacks) warnings.push(`fallback not stored (text field): ${f}`);
   }
   const serviceId = (key: string) => serviceIds.get(key) ?? fail(`unknown service ${key}`);
 
@@ -267,31 +310,37 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
     }, { locked: editedInAdmin });
     const locked = () => editedInAdmin(row);
     caseIds.set(cc.clientName, row.id as string);
-    await sync.row(
-      schema.caseStudyTranslations,
-      "case_study_translations",
-      and(eq(schema.caseStudyTranslations.caseStudyId, row.id as string), eq(schema.caseStudyTranslations.locale, locale)),
-      {
-        caseStudyId: row.id,
-        locale,
-        slug: cc.slug,
-        title: cc.title,
-        cardTitle: cc.cardTitle,
-        // The copy has one summary; it serves as the intro line and the card text (worklog-b2.md).
-        subtitle: cc.cardSummary,
-        cardSummary: cc.cardSummary,
-        metrics: cc.metrics,
-        aboutCompany: cc.aboutCompany,
-        challenge: cc.challenge,
-        strategy: cc.strategy,
-        results: cc.results,
-        metaTitle: cc.metaTitle,
-        metaDescription: cc.metaDescription,
-        ogMediaId: null,
-        isPublished: true,
-      },
-      { locked },
-    );
+    for (const cp of copies) {
+      const locale = cp.locale as Loc;
+      const t = caseCopy(cp, c.page);
+      check(t.clientName === cc.clientName, `${locale} ${c.page} client "${t.clientName}"`);
+      await sync.row(
+        schema.caseStudyTranslations,
+        "case_study_translations",
+        and(eq(schema.caseStudyTranslations.caseStudyId, row.id as string), eq(schema.caseStudyTranslations.locale, locale)),
+        {
+          caseStudyId: row.id,
+          locale,
+          slug: t.slug,
+          title: t.title,
+          cardTitle: t.cardTitle,
+          // The copy has one summary; it serves as the intro line and the card text (worklog-b2.md).
+          subtitle: t.cardSummary,
+          cardSummary: t.cardSummary,
+          metrics: t.metrics,
+          aboutCompany: t.aboutCompany,
+          challenge: t.challenge,
+          strategy: t.strategy,
+          results: t.results,
+          metaTitle: t.metaTitle,
+          metaDescription: t.metaDescription,
+          ogMediaId: null,
+          isPublished: true,
+        },
+        { locked },
+      );
+      for (const f of t.unstoredFallbacks) warnings.push(`fallback not stored (text field): ${locale} ${f}`);
+    }
     if (!c.services.includes(c.primaryService)) fail(`${c.page}: primary service is not one of its services`);
     await sync.set(
       schema.caseStudyServices,
@@ -311,7 +360,6 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
       ["caseStudyId", "labelId"],
       locked(),
     );
-    for (const f of cc.unstoredFallbacks) warnings.push(`fallback not stored (text field): ${f}`);
   }
 
   // Client logos: drafts until permission is recorded (register item 8).
@@ -343,28 +391,44 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
     }, { locked: editedInAdmin });
     const locked = () => editedInAdmin(row);
     await sync.set(schema.teamMemberLabels, "team_member_labels", "teamMemberId", row.id as string, [{ labelId: labelId(t.label), sortOrder: 0 }], ["teamMemberId", "labelId"], locked());
-    await sync.row(
-      schema.teamMemberTranslations,
-      "team_member_translations",
-      and(eq(schema.teamMemberTranslations.teamMemberId, row.id as string), eq(schema.teamMemberTranslations.locale, locale)),
-      { teamMemberId: row.id, locale, role: null, isPublished: false },
-      { locked },
-    );
+    for (const locale of locales) {
+      await sync.row(
+        schema.teamMemberTranslations,
+        "team_member_translations",
+        and(eq(schema.teamMemberTranslations.teamMemberId, row.id as string), eq(schema.teamMemberTranslations.locale, locale)),
+        { teamMemberId: row.id, locale, role: null, isPublished: false },
+        { locked },
+      );
+    }
   }
 
-  // Posts, matched on the English slug.
+  // Posts, matched on the slug of the first locale that has the post (English, or Dutch for a Dutch-only post).
+  // A locale without a copy file for the post gets no translation row, so the post has no URL there.
   for (const p of postsSeed) {
-    const pc = copy.posts.find((x) => x.page === p.page) ?? fail(`no copy for ${p.page}`);
-    if (pc.coverAltDefect) warnings.push(`E1 cover alt is a note, no cover and no alt seeded: ${pc.coverAltDefect}`);
+    const versions = copies.flatMap((cp) => {
+      const pc = cp.posts.find((x) => x.page === p.page);
+      return pc ? [{ locale: cp.locale as Loc, pc }] : [];
+    });
+    const first = versions[0] ?? fail(`no copy for ${p.page}`);
+    const relation = (pc: (typeof versions)[number]["pc"]) => ({
+      label: pc.labelName ? labelByName(pc.labelName) : null,
+      caseStudy: pc.relatedCaseClient,
+      service: pc.relatedServiceName ? (serviceByName.get(pc.relatedServiceName) ?? fail(`no service named ${pc.relatedServiceName}`)) : null,
+    });
+    const rel = relation(first.pc);
+    for (const v of versions) {
+      if (v.pc.coverAltDefect) warnings.push(`E1 cover alt is a note, no cover and no alt seeded: ${v.pc.coverAltDefect}`);
+      check(JSON.stringify(relation(v.pc)) === JSON.stringify(rel), `${v.locale} ${p.page} names another label, case or service than ${first.locale}`);
+    }
     const [t] = await db
       .select()
       .from(schema.postTranslations)
-      .where(and(eq(schema.postTranslations.locale, "en"), eq(schema.postTranslations.slug, pc.slug)));
+      .where(and(eq(schema.postTranslations.locale, first.locale), eq(schema.postTranslations.slug, first.pc.slug)));
     const values = {
       coverMediaId: null,
       authorTeamMemberId: null,
-      labelId: pc.labelName ? labelId(labelByName(pc.labelName)) : null,
-      relatedCaseStudyId: pc.relatedCaseClient ? (caseIds.get(pc.relatedCaseClient) ?? fail(`no case for ${pc.relatedCaseClient}`)) : null,
+      labelId: rel.label ? labelId(rel.label) : null,
+      relatedCaseStudyId: rel.caseStudy ? (caseIds.get(rel.caseStudy) ?? fail(`no case for ${rel.caseStudy}`)) : null,
       publishedAt: new Date(p.publishedAt),
       ...pub,
     };
@@ -372,43 +436,48 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
       ? await sync.row(schema.posts, "posts", eq(schema.posts.id, t.postId), values, { locked: editedInAdmin })
       : await sync.row(schema.posts, "posts", eq(schema.posts.id, crypto.randomUUID()), values);
     const locked = () => editedInAdmin(row);
-    await sync.row(
-      schema.postTranslations,
-      "post_translations",
-      and(eq(schema.postTranslations.postId, row.id as string), eq(schema.postTranslations.locale, locale)),
-      {
-        postId: row.id,
-        locale,
-        slug: pc.slug,
-        title: pc.title,
-        excerpt: pc.excerpt,
-        body: pc.body,
-        metaTitle: pc.metaTitle,
-        metaDescription: pc.metaDescription,
-        ogMediaId: null,
-        isPublished: true,
-      },
-      { locked },
-    );
-    const services = pc.relatedServiceName ? [serviceByName.get(pc.relatedServiceName) ?? fail(`no service named ${pc.relatedServiceName}`)] : [];
+    for (const { locale, pc } of versions) {
+      await sync.row(
+        schema.postTranslations,
+        "post_translations",
+        and(eq(schema.postTranslations.postId, row.id as string), eq(schema.postTranslations.locale, locale)),
+        {
+          postId: row.id,
+          locale,
+          slug: pc.slug,
+          title: pc.title,
+          excerpt: pc.excerpt,
+          body: pc.body,
+          metaTitle: pc.metaTitle,
+          metaDescription: pc.metaDescription,
+          ogMediaId: null,
+          isPublished: true,
+        },
+        { locked },
+      );
+    }
+    const services = rel.service ? [rel.service] : [];
     await sync.set(schema.postServices, "post_services", "postId", row.id as string, services.map((k) => ({ serviceId: serviceId(k) })), ["postId", "serviceId"], locked());
   }
 
   // Fixed page SEO rows (body stays empty until the client's legal text arrives, register item 10).
-  for (const f of copy.fixedSeo) {
-    await sync.row(
-      schema.fixedPageTranslations,
-      "fixed_page_translations",
-      and(eq(schema.fixedPageTranslations.pageKey, f.pageKey as "home"), eq(schema.fixedPageTranslations.locale, locale)),
-      { pageKey: f.pageKey, locale, metaTitle: f.metaTitle, metaDescription: f.metaDescription, ogMediaId: null, noindex: f.noindex, body: null },
-      { locked: editedInAdmin },
-    );
+  for (const cp of copies) {
+    const locale = cp.locale as Loc;
+    for (const f of cp.fixedSeo) {
+      await sync.row(
+        schema.fixedPageTranslations,
+        "fixed_page_translations",
+        and(eq(schema.fixedPageTranslations.pageKey, f.pageKey as "home"), eq(schema.fixedPageTranslations.locale, locale)),
+        { pageKey: f.pageKey, locale, metaTitle: f.metaTitle, metaDescription: f.metaDescription, ogMediaId: null, noindex: f.noindex, body: null },
+        { locked: editedInAdmin },
+      );
+    }
   }
 
   // Site settings: one row.
   const [settings] = await db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
-  const hours = { ...((settings?.openingHours as Record<string, string>) ?? {}), [locale]: fixed("global", "5.office-hours") };
-  check(fixed("global", "5.email-link") === settingsSeed.publicEmail, "public email differs from global.md");
+  const hours = { ...((settings?.openingHours as Record<string, string>) ?? {}), ...perLocale((cp) => fixedIn(cp, "global", "5.office-hours")) };
+  for (const cp of copies) check(fixedIn(cp, "global", "5.email-link") === settingsSeed.publicEmail, `public email differs from ${cp.locale} global.md`);
   await sync.row(schema.siteSettings, "site_settings", eq(schema.siteSettings.id, 1), {
     id: 1,
     organizationName: settingsSeed.organizationName,
@@ -433,8 +502,10 @@ export async function seedContent(db: Db, storage: Storage, copy: CopyContent): 
 
   // Every item copy file must have been seeded.
   const seededPages = new Set([...servicesSeed.map((s) => s.page), ...casesSeed.map((c) => c.page), ...postsSeed.map((p) => p.page)]);
-  const itemPages = [...copy.services, ...copy.caseStudies, ...copy.posts].map((x) => x.page).filter(isItemFile);
-  for (const p of itemPages) if (!seededPages.has(p)) fail(`copy file ${p}.md has no seed record`);
+  for (const cp of copies) {
+    const itemPages = [...cp.services, ...cp.caseStudies, ...cp.posts].map((x) => x.page).filter(isItemFile);
+    for (const p of itemPages) if (!seededPages.has(p)) fail(`${cp.locale} copy file ${p}.md has no seed record`);
+  }
 
   return { sync, media, warnings };
 }

@@ -1,13 +1,14 @@
 import type { AboutData, GlobalData } from "@workspace/content";
 import { safeHref } from "@workspace/content/rich-text";
-import { FIXED_PATHS } from "@workspace/i18n";
 import { H2, PageHead, Section } from "../components/blocks";
 import { ArrowUpRight } from "../components/icons";
 import { Copy, fill, Picture, plain, Rich, T } from "../components/text";
 import type { Crumb } from "../routes";
+import { usePaths } from "../locale";
 
 // T04 About, with one section per label (anchor id = label key).
 export function About({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] | null; d: AboutData }) {
+  const paths = usePaths();
   const c = d.copy;
   return (
     <>
@@ -90,8 +91,8 @@ export function About({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] | null;
                   ) : null}
                   <div className="links">
                     {l.publishedTeamCount > 0 ? (
-                      <a className="v2-more" href={`${FIXED_PATHS.team.en}?label=${encodeURIComponent(l.key)}`}>
-                        <Copy c={fill(c["4.team-link-pattern-to-about-us-meet-the-team-label-anchor-id"], { "label name": plain(l.name) })} /> <ArrowUpRight />
+                      <a className="v2-more" href={`${paths.team}?label=${encodeURIComponent(l.key)}`}>
+                        <Copy c={fill(c["4.team-link-pattern"], { "label name": plain(l.name) })} /> <ArrowUpRight />
                       </a>
                     ) : null}
                     {site ? (

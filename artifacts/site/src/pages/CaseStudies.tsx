@@ -1,14 +1,15 @@
 import type { CaseStudyIndexData, CaseStudyPageData, GlobalData, MediaView } from "@workspace/content";
-import { FIXED_PATHS } from "@workspace/i18n";
 import { CaseCardItem, H2, PageHead, Section } from "../components/blocks";
 import { Copy, fill, Picture, plain, Rich, T } from "../components/text";
 import type { Crumb } from "../routes";
+import { usePaths } from "../locale";
 
 // T06 Case study index; the discipline filter is a plain link (?service=), read on the server.
 export function CaseStudyIndex({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] | null; d: CaseStudyIndexData }) {
+  const paths = usePaths();
   const c = d.copy;
   const gc = g.copy;
-  const active = d.services.find((s) => s.slug === d.filter.service);
+  const active = d.services.find((s) => s.key === d.filter.service);
   return (
     <>
       <PageHead g={g} crumbs={crumbs} h1={<Copy c={c["1.heading"]} />}>
@@ -19,13 +20,13 @@ export function CaseStudyIndex({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[
           <nav className="v2-filter" aria-label={c["2.filter-group-name"]?.text}>
             <ul>
               <li>
-                <a className="v2-chip" href={FIXED_PATHS.caseStudies.en} aria-current={!active && !d.filter.unknown ? "page" : undefined}>
+                <a className="v2-chip" href={paths.caseStudies} aria-current={!active && !d.filter.unknown ? "page" : undefined}>
                   <Copy c={c["2.first-chip-to-the-unfiltered-page"]} />
                 </a>
               </li>
               {d.services.map((s) => (
                 <li key={s.id}>
-                  <a className="v2-chip" href={`${FIXED_PATHS.caseStudies.en}?service=${encodeURIComponent(s.slug)}`} aria-current={active?.id === s.id ? "page" : undefined}>
+                  <a className="v2-chip" href={`${paths.caseStudies}?service=${encodeURIComponent(s.key)}`} aria-current={active?.id === s.id ? "page" : undefined}>
                     <T v={s.name} />
                   </a>
                 </li>
@@ -44,7 +45,7 @@ export function CaseStudyIndex({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[
           {d.filter.unknown ? (
             <p className="v2-empty">
               <Copy c={gc["8.case-study-filter-with-an-unknown-discipline-in-the-address"]} />{" "}
-              <a href={FIXED_PATHS.caseStudies.en}>
+              <a href={paths.caseStudies}>
                 <Copy c={gc["8.case-study-filter-reset-link"]} />
               </a>
             </p>
@@ -83,6 +84,7 @@ const SECTIONS = ["about", "challenge", "strategy", "results"] as const;
 
 // T07 Case study detail.
 export function CaseStudy({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] | null; d: CaseStudyPageData }) {
+  const paths = usePaths();
   const c = d.copy;
   const cs = d.caseStudy;
   return (
@@ -188,8 +190,8 @@ export function CaseStudy({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] | n
           <ul className="v2-pills">
             {cs.labels.map((l) => (
               <li key={l.key}>
-                <a className="v2-chip" href={`${FIXED_PATHS.about.en}#${l.key}`}>
-                  <Copy c={fill(c["5.label-link-to-about-us-anchor-id"], { "label name": plain(l.name) })} />
+                <a className="v2-chip" href={`${paths.about}#${l.key}`}>
+                  <Copy c={fill(c["5.label-link"], { "label name": plain(l.name) })} />
                 </a>
               </li>
             ))}

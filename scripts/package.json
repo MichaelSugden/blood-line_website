@@ -6,7 +6,8 @@
     "seed": "tsx src/seed.ts",
     "extract": "tsx src/extract-intake.ts",
     "design-assets": "tsx src/design-assets.ts",
-    "check:site": "tsx src/check-site.ts"
+    "check:site": "tsx src/check-site.ts",
+    "check:redirects": "tsx src/check-redirects.ts"
   },
   "dependencies": {
     "@workspace/content": "workspace:*",

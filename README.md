@@ -58,14 +58,18 @@ Site settings read from the environment:
 | `corepack pnpm db:generate --name <name>` | New SQL migration in `lib/db/migrations/` from the Drizzle schema |
 | `corepack pnpm db:migrate` | Applies pending migrations to `DATABASE_URL` |
 | `corepack pnpm db:check` | Lists the tables and checks them against the data model (32) and that `users` is empty |
-| `corepack pnpm seed` | Content seed: migrations, then every content table from `scripts/seed-data/` and `docs/copy/en/`, media into `.data/media/` (first run about 40 s, later runs under 1 s) |
+| `corepack pnpm seed` | Content seed: migrations, then every content table from `scripts/seed-data/`, `docs/copy/en/` and `docs/copy/nl/`, media into `.data/media/` (first run about 40 s, later runs under 1 s) |
 | `corepack pnpm seed -- --expect-no-changes` | Same, and exits 1 if any row changed (idempotency check) |
 | `corepack pnpm check:copy` | Parses the English copy (797 shipping lines) and checks every line is used and the fixed copy catalog is current |
-| `corepack pnpm copy:catalog` | Rewrites `lib/content/src/generated/fixed-copy.en.json` after a copy change |
-| `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes (needs a seeded database) |
-| `corepack pnpm test` | Unit tests: copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie and page data (`artifacts/site`) |
-| `corepack pnpm check:site http://localhost:3000` | Against a running site: every English URL, filters, pager and 404s (status, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots) plus the `/media/` route. The URL given must equal the server's `SITE_URL` |
-| `corepack pnpm check:site http://localhost:3000 --self-test` | Feeds 12 broken copies of the home page to the same checks; each must fail |
+| `corepack pnpm check:copy --locale nl --expect 796` | The same for the Dutch copy (796 shipping lines) and `fixed-copy.nl.json` |
+| `corepack pnpm copy:catalog` / `copy:catalog nl` | Rewrites `lib/content/src/generated/fixed-copy.<locale>.json` after a copy change |
+| `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes and both languages (needs a seeded database) |
+| `corepack pnpm test` | Unit tests: copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie, page data, redirect rules, sitemaps and robots.txt (`artifacts/site`) |
+| `corepack pnpm check:site http://localhost:3000` | Against a running site: every English and Dutch URL from the copy files (cross-checked with `docs/strategy/sitemap.md`), filters and 404s, 72 cases: status, `lang`, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots meta and header, the language switch target, hreflang, and a text lint (dashes, curly quotes, raw placeholders, formal Dutch "u"/"uw"); plus robots.txt, the sitemaps and the `/media/` route. The URL given must equal the server's `SITE_URL` |
+| `corepack pnpm check:site http://localhost:3001 --indexable` | The same against a server with `SITE_INDEXABLE=true`: expects 23 hreflang pairs, the sitemap index and 24 URLs per language sitemap. Without the flag the check expects noindex everywhere, no hreflang and 404 sitemaps |
+| `corepack pnpm check:site <url> [--indexable] --self-test` | Feeds broken copies of real pages and surfaces to the same checks (29 cases, 35 with `--indexable`); each must fail with its own message |
+| `corepack pnpm check:redirects <url> [--indexable]` | Every row of the `redirects` table (plus its upper-case and no-slash forms) answers one 301 to its target and the target answers 200; normalisation, the 410 rules and a migrated upload; with `--indexable`, the `www.` and `*.replit.app` host fixes |
+| `corepack pnpm check:redirects <url> --self-test` | Plants a two-hop chain and a dead target in the table, requires exactly those to fail, then removes them (7 cases) |
 | `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
 Checks with planted failures:
@@ -73,7 +77,7 @@ Checks with planted failures:
 ```sh
 bash scripts/smoke-http.sh http://localhost:3000   # 8 HTTP cases against a running server
 bash lib/db/proofs/check-tables.sh                 # table check on a throwaway database (port 5434), 4 cases
-bash lib/content/proofs/check-copy.sh              # copy parser and mapping, 10 cases
+bash lib/content/proofs/check-copy.sh              # copy parser, mapping and both catalogs, 11 cases
 bash lib/content/proofs/check-tests.sh             # unit tests and two sabotaged renderer copies, 3 cases
 bash scripts/proofs/check-extract.sh               # redirect table count and seed-data freshness, 5 cases
 bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept, reads (port 5436), 13 cases
@@ -82,8 +86,8 @@ bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, ad
 `scripts/proofs/check-extract.sh` needs the intake folder next to `03-build/` (it regenerates `scripts/seed-data/`); the
 seed itself never reads the intake, so it runs on Replit.
 
-Seeded content (English only; Dutch rows follow the Dutch copy round): 5 labels, 7 offices, 6 services, 7 case
-studies, 2 posts, 11 fixed page SEO rows, 64 redirects, 35 media files. Team members (43, first names only) and client
+Seeded content, in English and Dutch: 5 labels, 7 offices, 6 services, 7 case studies, 3 posts (one in both
+languages, one English only, one Dutch only), 11 fixed page SEO rows per language, 64 redirects, 35 media files. Team members (43, first names only) and client
 logos (19) are seeded as drafts: they show on the site only once consent or logo permission is recorded. Placeholders
 from the copy (`[CONFIRM: value]`) render highlighted until launch; `launchIssues()` in `lib/content` lists them.
 
@@ -92,6 +96,30 @@ SIL Open Font License 1.1 in `OFL.txt` next to it); no request goes to Google Fo
 favicons are in `artifacts/site/public/design/`, made from `assets/` by `design-assets`.
 
 Schema changes always go through `db:generate` and a committed migration; never `drizzle-kit push` against production.
+
+## Languages, redirects and machine surfaces
+
+- English pages sit at the root and Dutch pages under `/nl/` with Dutch slugs. A page or post exists in a language only
+  when it has a published translation in that language; there is never a fallback to the other language (for example,
+  `/nl/blog/verschil-seo-en-sea/` has no English URL and `/blog/nearshore-vs-offshore-development/` no Dutch one).
+- The language switch in the header links to the same page in the other language, or to the other language's home
+  when that page does not exist.
+- hreflang (`en`, `nl`, `x-default` to the English URL) is printed only when both versions exist and the server runs
+  with `SITE_INDEXABLE=true`; the language sitemaps carry the same pairs.
+- Redirects run before any page, in one hop: host and protocol (production only), lower case and trailing slash, the
+  `redirects` table (hits counted), the 410 rules for old WordPress paths, then the canonical form. Every redirect
+  is a 301.
+- `robots.txt` allows everything off production; on production it blocks `/admin/` and `/api/` and names
+  `/sitemap.xml`. `/sitemap.xml`, `/sitemap-en.xml` and `/sitemap-nl.xml` answer 404 off production.
+
+To test the production behaviour locally, build and run a second server:
+
+```sh
+corepack pnpm build
+SITE_URL=http://localhost:3001 PORT=3001 SITE_INDEXABLE=true NODE_ENV=production node --enable-source-maps artifacts/site/dist/index.mjs
+corepack pnpm check:site http://localhost:3001 --indexable
+corepack pnpm check:redirects http://localhost:3001 --indexable
+```
 
 ## Layout
 
