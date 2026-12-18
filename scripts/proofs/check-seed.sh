@@ -23,6 +23,8 @@ grep -q listening "$LOG" || { echo "ERROR | proof database did not start"; exit 
 
 # Runs SQL; a planted defect that changes no row stops the proof, so a known-bad case is never silently empty.
 sql() { (cd "$ROOT/lib/db" && node -e 'const pg=require("pg");const c=new pg.Client({connectionString:process.env.DATABASE_URL});c.connect().then(()=>c.query(process.argv[1])).then(r=>{if([].concat(r).some(x=>x.command!=="SELECT"&&x.rowCount===0)){console.error("a statement changed 0 rows");process.exit(3)}return c.end()},e=>{console.error(e.message);process.exit(1)})' "$1") || { echo "ERROR | planted change did not apply: $1"; exit 2; }; }
+# Prints the first cell of a query.
+val() { (cd "$ROOT/lib/db" && node -e 'const pg=require("pg");const c=new pg.Client({connectionString:process.env.DATABASE_URL});c.connect().then(()=>c.query(process.argv[1])).then(r=>{console.log(String(Object.values(r.rows[0]??{})[0]??""));return c.end()},e=>{console.error(e.message);process.exit(1)})' "$1"); }
 seed() { perl -e 'alarm 400; exec @ARGV' "$ROOT/node_modules/.bin/tsx" src/seed.ts "$@" 2>&1; }
 reads() { (cd "$ROOT/lib/content" && perl -e 'alarm 200; exec @ARGV' "$ROOT/node_modules/.bin/tsx" src/check-content.ts 2>&1); }
 
@@ -69,6 +71,14 @@ expect "an admin settings edit is kept" 0 "site_settings | 0 | 0 | 0 | 0 | 1" se
 sql "update media set version = 1 where version = 2; update site_settings set version = 1"
 seed >/dev/null
 
+# Redirects (B6 ruling): an existing row is never overwritten; a missing seed row is inserted again.
+FIRST="(select min(from_path) from redirects where source = 'migration')"
+sql "update redirects set to_path = '/edited-in-admin/' where from_path = $FIRST"
+expect "an admin redirect edit is kept" 0 "redirects | 0 | 0 | 0 | 63 | 1" seed --expect-no-changes
+expect "the edited redirect target survived the seed" 0 "/edited-in-admin/" val "select to_path from redirects where from_path = $FIRST"
+sql "delete from redirects where to_path = '/edited-in-admin/'"
+expect "a deleted seed redirect is inserted again" 0 "redirects | 1 | 0 | 0 | 63 | 0" seed
+
 VARIANT="$(find "$MEDIA_LOCAL_ROOT" -name '*-320.webp' | head -1)"
 rm -f "$VARIANT"
 expect "a lost media file is restored without a row change" 0 "files restored" seed --expect-no-changes
@@ -85,6 +95,6 @@ expect "a broken placeholder in rendered HTML fails" 1 "rendered HTML contains [
 seed >/dev/null
 expect "reads pass again after a reseed" 0 "PASS |" reads
 
-if [ "$CASES" != 15 ]; then echo "ERROR | ran $CASES cases, declared 15"; exit 2; fi
+if [ "$CASES" != 18 ]; then echo "ERROR | ran $CASES cases, declared 18"; exit 2; fi
 if [ "$FAILED" != 0 ]; then echo "RESULT FAIL | $FAILED of $CASES cases"; exit 1; fi
-echo "RESULT PASS | $CASES of 15 cases"
+echo "RESULT PASS | $CASES of 18 cases"

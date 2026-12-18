@@ -1,4 +1,4 @@
-import { CONTENT_SCHEMAS, type ContentTypeName } from "@workspace/api-zod";
+import { CONTENT_SCHEMAS, type ContentTypeName, PUBLISH_RULES, type PublishRule } from "@workspace/api-zod";
 import { schema } from "@workspace/db";
 import type { ItemType } from "@workspace/i18n";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -45,7 +45,7 @@ export type TypeDef = {
   item: ItemType | null;
   sorted: boolean;
   // Publish rules: required text per translation and on the parent, rich text that must hold text, lists that need items.
-  required: { parent: string[]; tr: string[]; rich: string[]; lists: string[] };
+  required: PublishRule;
   // Media used by the item: parent fields (every locale) and translation fields (that locale).
   media: { parent: string[]; tr: string[]; gallery?: string; body?: string };
   // Field shown as the title in lists and searched by ?q=.
@@ -66,7 +66,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: false,
     item: null,
     sorted: true,
-    required: { parent: ["key", "name"], tr: ["discipline", "tagline"], rich: ["description"], lists: [] },
+    required: PUBLISH_RULES["labels"],
     media: { parent: ["logoMediaId", "logoDarkMediaId"], tr: [] },
     title: { parent: "name", tr: "tagline" },
   },
@@ -83,7 +83,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: false,
     item: null,
     sorted: true,
-    required: { parent: ["countryCode"], tr: ["city", "displayName"], rich: [], lists: [] },
+    required: PUBLISH_RULES["locations"],
     media: { parent: [], tr: [] },
     title: { tr: "displayName" },
   },
@@ -100,12 +100,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: false,
     item: "service",
     sorted: true,
-    required: {
-      parent: ["key", "anchor"],
-      tr: ["slug", "name", "shortName", "subtitle", "summary", "formLabel", "metaTitle", "metaDescription"],
-      rich: ["intro"],
-      lists: ["keyServices", "processSteps"],
-    },
+    required: PUBLISH_RULES["services"],
     media: { parent: [], tr: ["ogMediaId"] },
     title: { tr: "name" },
   },
@@ -122,7 +117,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: false,
     item: null,
     sorted: true,
-    required: { parent: ["firstName"], tr: [], rich: [], lists: [] },
+    required: PUBLISH_RULES["team-members"],
     media: { parent: ["photoMediaId"], tr: [] },
     title: { parent: "firstName", tr: "role" },
   },
@@ -139,7 +134,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: false,
     item: null,
     sorted: true,
-    required: { parent: ["name"], tr: [], rich: [], lists: [] },
+    required: PUBLISH_RULES["client-logos"],
     // The client name is the alt text in both languages (data-model.md section 3), so no alt rule applies.
     media: { parent: [], tr: [] },
     title: { parent: "name" },
@@ -169,12 +164,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: false,
     item: "caseStudy",
     sorted: true,
-    required: {
-      parent: ["clientName"],
-      tr: ["slug", "title", "cardTitle", "subtitle", "cardSummary", "metaTitle", "metaDescription"],
-      rich: ["aboutCompany", "challenge", "strategy", "results"],
-      lists: [],
-    },
+    required: PUBLISH_RULES["case-studies"],
     media: { parent: ["cardMediaId", "heroMediaId", "aboutMediaId", "challengeMediaId", "strategyMediaId", "resultsMediaId"], tr: ["ogMediaId"], gallery: "galleryMediaIds" },
     title: { parent: "clientName", tr: "title" },
   },
@@ -192,7 +182,7 @@ export const TYPES: Record<ContentTypeName, TypeDef> = {
     perLocale: true,
     item: "post",
     sorted: false,
-    required: { parent: [], tr: ["slug", "title", "excerpt", "metaTitle", "metaDescription"], rich: ["body"], lists: [] },
+    required: PUBLISH_RULES["posts"],
     media: { parent: ["coverMediaId"], tr: ["ogMediaId"], body: "body" },
     title: { tr: "title" },
   },

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MEDIA_MAX_BYTES, mediaListQuery, mediaUpdateBody, uploadFields } from "@workspace/api-zod";
+import { MEDIA_MAX_BYTES, mediaListQuery, mediaUpdateBody, replaceFields, uploadFields } from "@workspace/api-zod";
 import { type Database, schema } from "@workspace/db";
 import type { MediaVariant } from "@workspace/db/schema";
 import { processImage, sanitizeSvg, sha256, sniffUpload, SvgRejectedError } from "@workspace/images";
@@ -8,6 +8,7 @@ import busboy from "busboy";
 import { and, asc, count, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import type { Request } from "express";
 import { audit } from "../audit";
+import { bumpContentVersion } from "./content";
 import type { ApiDeps } from "../deps";
 import { ApiError, handle, idParam, notFound, parse } from "../http";
 import type { AddRoute } from "../routes";
@@ -154,6 +155,46 @@ async function writeAlts(db: Db, id: string, alts: { en: string | null; nl: stri
   }
 }
 
+type FileValues = { kind: "image" | "svg"; mimeType: string; width: number | null; height: number | null; storageKey: string; variants: MediaVariant[] };
+
+// Storage objects and row values for an accepted file: the sanitised SVG, or the original plus raster variants.
+async function prepareFile(deps: ApiDeps, id: string, hash: string, type: NonNullable<ReturnType<typeof sniffUpload>>, bytes: Uint8Array) {
+  const { storage } = deps;
+  let stored: { key: string; bytes: Uint8Array }[];
+  let values: FileValues;
+  if (type === "svg") {
+    let clean;
+    try {
+      clean = sanitizeSvg(bytes);
+    } catch (error) {
+      if (error instanceof SvgRejectedError) throw new ApiError(415, "unsupported_media_type", `the SVG was refused: ${error.message}`);
+      throw error;
+    }
+    if (clean.removed.length) deps.logger.info({ event: "svg-sanitised", removed: [...new Set(clean.removed)].slice(0, 20) }, "uploaded SVG sanitised");
+    const key = mediaKey(storage.env, id, hash, "original", "svg");
+    stored = [{ key, bytes: clean.bytes }];
+    values = { kind: "svg", mimeType: "image/svg+xml", width: null, height: null, storageKey: key, variants: [] };
+  } else {
+    let img;
+    try {
+      img = await processImage(bytes);
+    } catch {
+      throw new ApiError(415, "unsupported_media_type", "the image could not be read");
+    }
+    const original = mediaKey(storage.env, id, hash, "original", img.ext);
+    stored = [{ key: original, bytes }];
+    const variants = img.variants.map((v) => {
+      const key = mediaKey(storage.env, id, hash, v.width, v.format);
+      stored.push({ key, bytes: v.bytes });
+      return { width: v.width, format: v.format, key, bytes: v.bytes.byteLength };
+    });
+    values = { kind: "image", mimeType: img.mimeType, width: img.width, height: img.height, storageKey: original, variants };
+  }
+  return { stored, values };
+}
+
+const tooLarge = () => new ApiError(413, "too_large", `the file is larger than ${MEDIA_MAX_BYTES / 1024 / 1024} MB`);
+
 export function registerMediaRoutes(add: AddRoute, deps: ApiDeps) {
   const { db, storage } = deps;
 
@@ -191,7 +232,7 @@ export function registerMediaRoutes(add: AddRoute, deps: ApiDeps) {
       const declared = Number(req.get("content-length") ?? 0);
       if (declared > MEDIA_MAX_BYTES + 64 * 1024) {
         res.set("Connection", "close");
-        throw new ApiError(413, "too_large", `the file is larger than ${MEDIA_MAX_BYTES / 1024 / 1024} MB`);
+        throw tooLarge();
       }
       const up = await readUpload(req);
       const fields = parse(uploadFields, up.fields);
@@ -214,36 +255,7 @@ export function registerMediaRoutes(add: AddRoute, deps: ApiDeps) {
       }
       const id = randomUUID();
       const userId = req.auth!.user.id;
-      let stored: { key: string; bytes: Uint8Array }[];
-      let values: { kind: "image" | "svg"; mimeType: string; width: number | null; height: number | null; storageKey: string; variants: MediaVariant[] };
-      if (type === "svg") {
-        let clean;
-        try {
-          clean = sanitizeSvg(up.bytes);
-        } catch (error) {
-          if (error instanceof SvgRejectedError) throw new ApiError(415, "unsupported_media_type", `the SVG was refused: ${error.message}`);
-          throw error;
-        }
-        if (clean.removed.length) deps.logger.info({ event: "svg-sanitised", removed: [...new Set(clean.removed)].slice(0, 20) }, "uploaded SVG sanitised");
-        const key = mediaKey(storage.env, id, hash, "original", "svg");
-        stored = [{ key, bytes: clean.bytes }];
-        values = { kind: "svg", mimeType: "image/svg+xml", width: null, height: null, storageKey: key, variants: [] };
-      } else {
-        let img;
-        try {
-          img = await processImage(up.bytes);
-        } catch {
-          throw new ApiError(415, "unsupported_media_type", "the image could not be read");
-        }
-        const original = mediaKey(storage.env, id, hash, "original", img.ext);
-        stored = [{ key: original, bytes: up.bytes }];
-        const variants = img.variants.map((v) => {
-          const key = mediaKey(storage.env, id, hash, v.width, v.format);
-          stored.push({ key, bytes: v.bytes });
-          return { width: v.width, format: v.format, key, bytes: v.bytes.byteLength };
-        });
-        values = { kind: "image", mimeType: img.mimeType, width: img.width, height: img.height, storageKey: original, variants };
-      }
+      const { stored, values } = await prepareFile(deps, id, hash, type, up.bytes);
       for (const s of stored) await storage.put(s.key, s.bytes);
       try {
         await db.transaction(async (tx) => {
@@ -275,6 +287,54 @@ export function registerMediaRoutes(add: AddRoute, deps: ApiDeps) {
       const v = await mediaView(db, idParam(req), true);
       if (!v) throw notFound();
       res.json(v);
+    }),
+  );
+
+  // Replace the file of a media row: same id, alt text and references; new objects, the old ones deleted after the commit
+  // (worklog-b6b.md, deviation: route added for the media library's Replace action).
+  add(
+    "post",
+    "/admin/media/:id/replace",
+    "editor",
+    handle(async (req, res) => {
+      const id = idParam(req);
+      if (Number(req.get("content-length") ?? 0) > MEDIA_MAX_BYTES + 64 * 1024) {
+        res.set("Connection", "close");
+        throw tooLarge();
+      }
+      const [before] = await db.select().from(schema.media).where(eq(schema.media.id, id));
+      if (!before) throw notFound();
+      const up = await readUpload(req);
+      const { version } = parse(replaceFields, up.fields);
+      const type = sniffUpload(up.bytes);
+      if (!type) throw new ApiError(415, "unsupported_media_type", "only JPEG, PNG, WebP, AVIF and SVG files are accepted");
+      const hash = sha256(up.bytes);
+      if (hash === before.sha256) {
+        res.json(await mediaView(db, id, false));
+        return;
+      }
+      const [other] = await db.select({ id: schema.media.id }).from(schema.media).where(eq(schema.media.sha256, hash));
+      if (other) throw new ApiError(409, "conflict", "this file is already in the library", { file: "duplicate" }, { existingId: other.id });
+      const userId = req.auth!.user.id;
+      const { stored, values } = await prepareFile(deps, id, hash, type, up.bytes);
+      for (const s of stored) await storage.put(s.key, s.bytes);
+      try {
+        await db.transaction(async (tx) => {
+          const done = await tx
+            .update(schema.media)
+            .set({ ...values, originalFilename: cleanName(up.filename), sha256: hash, bytes: up.bytes.byteLength, version: sql`${schema.media.version} + 1` })
+            .where(and(eq(schema.media.id, id), eq(schema.media.version, Number(version))))
+            .returning({ id: schema.media.id });
+          if (!done.length) throw new ApiError(409, "version_conflict", "the media was changed by someone else; reload it", undefined, { current: await mediaView(tx, id, false) });
+          await bumpContentVersion(tx);
+          await audit(tx, { userId, action: "update", entityType: "media", entityId: id, details: { fields: ["file"], kind: values.kind, variants: stored.length - 1 } });
+        });
+      } catch (error) {
+        for (const s of stored) await storage.delete(s.key).catch(() => {});
+        throw error;
+      }
+      for (const key of [before.storageKey, ...before.variants.map((v) => v.key)]) await storage.delete(key).catch((err: unknown) => deps.logger.warn({ err, key }, "media object not deleted"));
+      res.json(await mediaView(db, id, false));
     }),
   );
 

@@ -45,6 +45,8 @@ export type RenderContext = {
   cookie?: string;
   // Contact form: token issuer for a fresh page, and the posted state when a refused post is re-rendered.
   contact?: { token: (locale: Locale) => string; form?: ContactFormState };
+  // Draft preview: set by the server only for ?preview=1 with a valid admin session (api-design.md section 2).
+  preview?: boolean;
 };
 
 // What the head builder needs; never sent to the client.
@@ -67,6 +69,8 @@ export type HeadInfo = {
   labels?: { key: string; name: string; url: string | null }[];
   // hreflang alternates (absolute paths per language), only on published pairs (technical SEO section 3).
   alternates: { locale: Locale; path: string }[] | null;
+  // Draft preview: never indexed, never followed.
+  preview?: boolean;
 };
 
 export type Loaded = { status: number; data: PageData; head: HeadInfo };
@@ -100,11 +104,12 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
   const route = matchRoute(pathname);
   const locale = route.locale;
   const other: Locale = locale === "en" ? "nl" : "en";
-  const ctx: ContentContext = { db: rc.db, locale, now: rc.env.now };
+  const preview = rc.preview === true;
+  const ctx: ContentContext = { db: rc.db, locale, now: rc.env.now, preview };
   const consent = parseConsent(rc.cookie);
   const year = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Europe/Amsterdam" }).format(rc.env.now ?? new Date()));
 
-  const [global, urls] = await Promise.all([loadGlobal(ctx), siteUrls(rc.db, rc.env.now)]);
+  const [global, urls] = await Promise.all([loadGlobal(ctx), siteUrls(rc.db, rc.env.now, preview)]);
   const path = (key: keyof typeof FIXED_PATHS) => FIXED_PATHS[key][locale];
   const home: Crumb = { name: global.copy["4.first-crumb"]?.text ?? "", href: path("home") };
   const crumbTo = (which: Parameters<typeof crumbName>[1], key: keyof typeof FIXED_PATHS): Crumb => ({ name: crumbName(global, which), href: path(key) });
@@ -126,8 +131,10 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
     closing: closing ? { href: closing } : null,
     consent,
     // GTM only on the indexable production site (manager ruling, B4); consent is checked in the head builder.
-    gtmId: rc.env.indexable ? rc.env.gtmId : null,
+    gtmId: rc.env.indexable && !preview ? rc.env.gtmId : null,
     year,
+    // The preview bar's "leave preview" link: the same address without the parameter.
+    preview: preview ? { exit: exitHref(pathname, searchParams) } : null,
   });
 
   // hreflang only for an unfiltered, indexable page whose every language version is published and indexable.
@@ -140,7 +147,7 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
   const build = (status: number, tpl: Template, sh: ReturnType<typeof shell>, head: HeadInfo, group: string | null): Loaded => ({
     status,
     data: { ...sh, ...tpl } as PageData,
-    head: { ...head, alternates: status === 200 && group ? alternatesFor(group, head) : null },
+    head: preview ? { ...head, robots: "noindex", alternates: null, preview: true } : { ...head, alternates: status === 200 && group ? alternatesFor(group, head) : null },
   });
 
   const notFound = async (): Promise<Loaded> => {
@@ -284,6 +291,13 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
     default:
       return notFound();
   }
+}
+
+function exitHref(pathname: string, params: URLSearchParams): string {
+  const rest = new URLSearchParams(params);
+  rest.delete("preview");
+  const q = rest.toString();
+  return q ? `${pathname}?${q}` : pathname;
 }
 
 // The service key for ?service=<key> on the contact page, or null.

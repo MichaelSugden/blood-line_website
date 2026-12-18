@@ -36,6 +36,8 @@ export const uploadFields = z
     isDecorative: z.enum(["true", "false"]).optional(),
   })
   .strict();
+// Replace (worklog-b6b.md): the file plus the version read, as a multipart text part.
+export const replaceFields = z.object({ version: z.string().regex(/^[1-9][0-9]{0,9}$/, "invalid_version") }).strict();
 export const mediaUpdateBody = z
   .object({
     version,

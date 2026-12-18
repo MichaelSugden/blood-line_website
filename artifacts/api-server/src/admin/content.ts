@@ -5,6 +5,7 @@ import {
   publishBody,
   READ_ONLY_FIELDS,
   READ_ONLY_TRANSLATION_FIELDS,
+  seoTextProblem,
   type AdminLocale,
   versionBody,
 } from "@workspace/api-zod";
@@ -220,6 +221,8 @@ export async function publishProblems(db: Db, def: TypeDef, rec: Row, locales: r
       }
       if (typeof tr.metaTitle === "string" && tr.metaTitle.trim() && titleLength(tr.metaTitle) > TITLE_MAX) f[`${l}.metaTitle`] = "too_long";
       if (typeof tr.metaDescription === "string" && graphemeLength(confirmPlain(tr.metaDescription)) > DESCRIPTION_MAX) f[`${l}.metaDescription`] = "too_long";
+      if (typeof tr.metaTitle === "string" && seoTextProblem(tr.metaTitle, "title")) f[`${l}.metaTitle`] = "invalid_characters";
+      if (typeof tr.metaDescription === "string" && seoTextProblem(tr.metaDescription, "description")) f[`${l}.metaDescription`] = "invalid_characters";
     }
   }
   if (def.name === "team-members") {

@@ -140,6 +140,42 @@ export const CONTENT_SCHEMAS = {
   posts: { parent: postParent, translation: postTranslation },
 } as const;
 
+// Publish rules per type (data-model.md sections 3 and 6): required parent fields, required translation text, rich text
+// that must hold text, and lists whose items need a title and text. The server enforces them; the admin shows them.
+export type PublishRule = { parent: readonly string[]; tr: readonly string[]; rich: readonly string[]; lists: readonly string[] };
+export const PUBLISH_RULES: Record<ContentTypeName, PublishRule> = {
+  labels: { parent: ["key", "name"], tr: ["discipline", "tagline"], rich: ["description"], lists: [] },
+  locations: { parent: ["countryCode"], tr: ["city", "displayName"], rich: [], lists: [] },
+  services: {
+    parent: ["key", "anchor"],
+    tr: ["slug", "name", "shortName", "subtitle", "summary", "formLabel", "metaTitle", "metaDescription"],
+    rich: ["intro"],
+    lists: ["keyServices", "processSteps"],
+  },
+  "team-members": { parent: ["firstName"], tr: [], rich: [], lists: [] },
+  "client-logos": { parent: ["name"], tr: [], rich: [], lists: [] },
+  "case-studies": {
+    parent: ["clientName"],
+    tr: ["slug", "title", "cardTitle", "subtitle", "cardSummary", "metaTitle", "metaDescription"],
+    rich: ["aboutCompany", "challenge", "strategy", "results"],
+    lists: [],
+  },
+  posts: { parent: [], tr: ["slug", "title", "excerpt", "metaTitle", "metaDescription"], rich: ["body"], lists: [] },
+};
+
+// Title and description limits (technical SEO section 12): the stored title is the page part, the site adds the suffix.
+export const SEO_LIMITS = { titleMax: 60, descriptionMax: 155, suffix: " | Bloodline" } as const;
+
+// SEO text rule (technical-seo-requirements.md section 12): no dash used as punctuation, no curly quotes, and no "|" in
+// the page part of a title (the site adds " | Bloodline").
+const DASHES = /\u2014|\u2013|\u2012|\u2015| - |--/;
+const CURLY = /[\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f]/;
+export function seoTextProblem(text: string, kind: "title" | "description"): "invalid_characters" | null {
+  if (DASHES.test(text) || CURLY.test(text)) return "invalid_characters";
+  if (kind === "title" && text.includes("|")) return "invalid_characters";
+  return null;
+}
+
 // Fields the server manages: accepted in a PUT body (the record as read) and ignored.
 export const READ_ONLY_FIELDS = ["id", "status", "sortOrder", "createdAt", "updatedAt", "createdBy", "updatedBy", "version"] as const;
 export const READ_ONLY_TRANSLATION_FIELDS = ["isPublished"] as const;

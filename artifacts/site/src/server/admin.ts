@@ -1,20 +1,6 @@
-// Placeholder for the admin app until its build exists (batch B6 part B): the mount point only, never indexed.
+import { createHash } from "node:crypto";
 
-export const ADMIN_HTML = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex, nofollow" />
-<title>Bloodline</title>
-</head>
-<body>
-<div id="root"></div>
-</body>
-</html>
-`;
-
-// Content Security Policy for the admin page: own scripts, styles, images and API calls only; no framing.
+// Content Security Policy for the admin app: own scripts, styles, images and API calls only; no framing.
 export const ADMIN_CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -27,6 +13,24 @@ export const ADMIN_CSP = [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
+
+// Development only (Vite middleware): the inline React refresh script by its hash, injected styles, and the HMR socket.
+export function adminDevCsp(html: string, hmrPort: number): string {
+  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => `'sha256-${createHash("sha256").update(m[1] ?? "").digest("base64")}'`,
+  );
+  return ADMIN_CSP.replace("script-src 'self'", `script-src 'self' ${hashes.join(" ")}`.trim())
+    .replace("style-src 'self'", "style-src 'self' 'unsafe-inline'")
+    .replace("connect-src 'self'", `connect-src 'self' ws://localhost:${hmrPort} ws://127.0.0.1:${hmrPort}`);
+}
+
+// Headers on every admin HTML answer: never cached, never indexed, never framed (frame-ancestors in the CSP).
+export const adminHtmlHeaders = (csp: string) => ({
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "no-store",
+  "Content-Security-Policy": csp,
+  "X-Robots-Tag": "noindex, nofollow",
+});
 
 // Origins allowed on state changing API requests (auth-and-roles.md section 5): SITE_URL, the Replit addresses before
 // cut-over, and in development this machine.

@@ -46,6 +46,21 @@ function Body({ page }: { page: PageData }) {
   }
 }
 
+// Draft preview bar: in the page flow, above everything, for signed-in admin users only. Admin interface text (English).
+function PreviewBar({ exit }: { exit: string }) {
+  return (
+    <div className="v2-preview" role="region" aria-label="Preview">
+      <p>
+        <strong>Preview.</strong> Drafts and unpublished languages are shown. This page is not cached or indexed.
+      </p>
+      <p className="v2-preview-links">
+        <a href={exit}>Leave preview</a>
+        <a href="/admin/">Open the admin</a>
+      </p>
+    </div>
+  );
+}
+
 export function App({ page }: { page: PageData }) {
   const g = page.global;
   const [banner, setBanner] = useState(page.consent === null);
@@ -55,6 +70,7 @@ export function App({ page }: { page: PageData }) {
         <a className="skip" href="#content">
           <Copy c={g.copy["1.skip-link"]} />
         </a>
+        {page.preview ? <PreviewBar exit={page.preview.exit} /> : null}
         <CookieBanner g={g} locale={page.locale} gtmId={page.gtmId} open={banner} initial={page.consent} onClose={() => setBanner(false)} />
         <Header g={g} locale={page.locale} nav={page.nav} alternate={page.alternate} />
         <main id="content" tabIndex={-1}>

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@replit/object-storage": "catalog:",
+    "@workspace/admin": "workspace:*",
     "@workspace/api-server": "workspace:*",
     "@workspace/api-zod": "workspace:*",
     "@workspace/content": "workspace:*",

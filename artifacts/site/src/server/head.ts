@@ -19,7 +19,7 @@ const abs = (env: SiteEnv, path: string) => `${env.siteUrl}${path}`;
 export const scriptJson = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
 
 export function robotsValue(env: SiteEnv, head: HeadInfo, status: number): string {
-  if (!env.indexable) return "noindex, nofollow";
+  if (!env.indexable || head.preview) return "noindex, nofollow";
   if (status === 404) return "noindex";
   return head.robots === "noindex" ? "noindex, follow" : "index, follow, max-image-preview:large";
 }

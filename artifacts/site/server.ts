@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ContactFormState } from "@workspace/api-zod";
-import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, proxyHops } from "@workspace/api-server";
+import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, loadSession, proxyHops, readCookie, SESSION_COOKIE } from "@workspace/api-server";
 import compression from "compression";
 import { fixedCopy, loadServices, needsHostFix, redirectDecision, siteUrls } from "@workspace/content";
 import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema } from "@workspace/db";
@@ -16,7 +17,7 @@ import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import type { ViteDevServer } from "vite";
 import type { RenderContext, RenderResult, SiteEnv } from "./src/entry-server";
-import { ADMIN_CSP, ADMIN_HTML, allowedOrigins } from "./src/server/admin";
+import { ADMIN_CSP, adminDevCsp, adminHtmlHeaders, allowedOrigins } from "./src/server/admin";
 import { robotsTxt, SITEMAP_FILES, sitemapFor, sitemapIndex } from "./src/server/machine";
 
 loadRootEnv();
@@ -25,6 +26,9 @@ const isProd = process.env.NODE_ENV === "production";
 // In production this file runs from dist/index.mjs, one level below the site folder.
 const siteRoot = isProd ? path.resolve(import.meta.dirname, "..") : import.meta.dirname;
 const clientDir = path.join(siteRoot, "dist/client");
+// The admin app package, found through its name so the bundled server finds it too.
+const adminRoot = path.dirname(createRequire(import.meta.url).resolve("@workspace/admin/package.json"));
+const ADMIN_HMR_PORT = Number(process.env.ADMIN_HMR_PORT ?? 24679);
 const port = Number(process.env.PORT ?? 3000);
 // Cookies, credentials and client addresses never reach the log.
 const logger = pino({
@@ -118,8 +122,10 @@ async function main() {
   const app = express();
   app.disable("x-powered-by");
   app.use(pinoHttp({ logger }));
-  // Public pages are compressed; the API, the admin and media files are not (no secrets next to reflected input).
-  app.use(compression({ filter: (req, res) => !/^\/(?:api|admin|media)(?:\/|$)/.test(req.path ?? "") && compression.filter(req, res) }));
+  // Public pages and the admin's built files are compressed; the API, admin pages and media files are not (no secrets
+  // next to reflected input).
+  const compressible = (p: string) => /^\/admin\/assets\//.test(p) || !/^\/(?:api|admin|media)(?:\/|$)/.test(p);
+  app.use(compression({ filter: (req, res) => compressible(req.path ?? "") && compression.filter(req, res) }));
 
   // Non-production header on every response while SITE_INDEXABLE is not true (api-design.md section 2); on production
   // the API and the admin are never indexed (technical SEO section 5).
@@ -203,14 +209,6 @@ async function main() {
     }),
   );
 
-  // Admin app placeholder (part B builds the app): every /admin path, never cached, never indexed, own CSP.
-  app.get(["/admin", "/admin/*rest"], (_req: Request, res: Response) => {
-    res
-      .status(200)
-      .set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": ADMIN_CSP, "X-Robots-Tag": "noindex, nofollow" })
-      .send(ADMIN_HTML);
-  });
-
   // Media by content addressed key (stack-decision.md section 5): year-long immutable cache, 404 for unknown keys.
   app.get("/media/*key", async (req: Request, res: Response, next: NextFunction) => {
     const parts = (req.params as { key?: string[] }).key ?? [];
@@ -239,6 +237,40 @@ async function main() {
     }
   });
 
+  // Admin app (B6 part B): the built files in production, Vite middleware in development. Every /admin page answers
+  // the app's HTML, never cached, never indexed, with its own CSP.
+  const isAdminPath = (p: string) => /^\/admin(?:\/|$)/.test(p);
+  let adminVite: ViteDevServer | undefined;
+  if (isProd) {
+    const adminDist = path.join(adminRoot, "dist");
+    const adminHtml = await readFile(path.join(adminDist, "index.html"), "utf8");
+    app.use("/admin/assets", express.static(path.join(adminDist, "assets"), { index: false, redirect: false, immutable: true, maxAge: "1y" }));
+    app.use("/admin/assets", (_req: Request, res: Response) => {
+      res.status(404).type("text/plain").set("Cache-Control", "no-cache").send("Not found");
+    });
+    app.get(["/admin", "/admin/*rest"], (_req: Request, res: Response) => {
+      res.status(200).set(adminHtmlHeaders(ADMIN_CSP)).send(adminHtml);
+    });
+  } else {
+    const { createServer } = await import("vite");
+    const devAdmin = await createServer({
+      root: adminRoot,
+      configFile: path.join(adminRoot, "vite.config.ts"),
+      server: { middlewareMode: true, hmr: { port: ADMIN_HMR_PORT } },
+      appType: "custom",
+    });
+    adminVite = devAdmin;
+    app.use((req: Request, res: Response, next: NextFunction) => (isAdminPath(req.path) ? devAdmin.middlewares(req, res, next) : next()));
+    app.get(["/admin", "/admin/*rest"], async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const html = await devAdmin.transformIndexHtml(req.originalUrl, await readFile(path.join(adminRoot, "index.html"), "utf8"));
+        res.status(200).set(adminHtmlHeaders(adminDevCsp(html, ADMIN_HMR_PORT))).send(html);
+      } catch (error) {
+        next(error);
+      }
+    });
+  }
+
   let vite: ViteDevServer | undefined;
   let prodTemplate = "";
   let prodEntry: EntryServer | undefined;
@@ -257,20 +289,21 @@ async function main() {
   } else {
     const { createServer } = await import("vite");
     vite = await createServer({ root: siteRoot, server: { middlewareMode: true }, appType: "custom" });
-    app.use(vite.middlewares);
+    const siteVite = vite;
+    app.use((req: Request, res: Response, next: NextFunction) => (isAdminPath(req.path) ? next() : siteVite.middlewares(req, res, next)));
   }
 
   const issueToken = (locale: Locale) => contact.token(locale);
 
   // Server render of one URL; `form` re-renders the contact page with a refused post's values and errors.
-  async function renderPage(url: string, cookie: string | undefined, form?: ContactFormState) {
+  async function renderPage(url: string, cookie: string | undefined, form?: ContactFormState, preview = false) {
     let template = prodTemplate;
     let entry = prodEntry;
     if (vite) {
       template = await vite.transformIndexHtml(url, await readFile(path.join(siteRoot, "index.html"), "utf8"));
       entry = (await vite.ssrLoadModule("/src/entry-server.tsx")) as EntryServer;
     }
-    const result = await entry!.render(url, { db, env, cookie, contact: { token: issueToken, form } });
+    const result = await entry!.render(url, { db, env, cookie, contact: { token: issueToken, form }, preview });
     return { result, html: fillTemplate(template, result) };
   }
 
@@ -339,13 +372,17 @@ async function main() {
     },
   );
 
-  // Server render every GET and HEAD that no earlier handler answered.
+  // Server render every GET and HEAD that no earlier handler answered. ?preview=1 shows drafts only with a valid admin
+  // session (api-design.md section 2); without one the parameter is ignored. Either way the answer is never stored.
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     try {
-      const { result, html } = await renderPage(req.originalUrl, req.headers.cookie);
-      res.status(result.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "Content-Language": result.lang });
+      const asked = new URL(req.originalUrl, "http://localhost").searchParams.has("preview");
+      const preview = asked && req.query.preview === "1" && Boolean(await loadSession(db, readCookie(req.headers.cookie, SESSION_COOKIE)));
+      const { result, html } = await renderPage(req.originalUrl, req.headers.cookie, undefined, preview);
+      res.status(result.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": asked ? "private, no-store" : "no-cache", "Content-Language": result.lang });
       if (env.indexable && result.robots.startsWith("noindex")) res.set("X-Robots-Tag", result.robots);
+      if (preview) res.set("X-Robots-Tag", "noindex, nofollow");
       res.send(html);
     } catch (error) {
       if (vite && error instanceof Error) vite.ssrFixStacktrace(error);
@@ -369,6 +406,7 @@ async function main() {
     stopSweep();
     server.close(async () => {
       await vite?.close();
+      await adminVite?.close();
       await closeDb();
       process.exit(0);
     });

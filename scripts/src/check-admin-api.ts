@@ -21,6 +21,7 @@ import {
   createContactService,
   createSession,
   hashPassword,
+  isUploadRoute,
   listRoutes,
   type RouteInfo,
   SESSION_COOKIE,
@@ -314,8 +315,8 @@ async function sweep(ctx: Ctx, routes: RouteInfo[], cookie: string | undefined, 
   const out: { route: string; status: number }[] = [];
   for (const r of routes.filter(method)) {
     const p = `/api${fillParams(r.path)}`;
-    // The upload takes multipart only, so the sweep sends an empty multipart body there and JSON elsewhere.
-    const upload = r.method === "POST" && r.path === "/admin/media";
+    // The upload routes take multipart only, so the sweep sends an empty multipart body there and JSON elsewhere.
+    const upload = isUploadRoute(r.method, r.path);
     const res = await call(ctx.base, r.method, p, {
       cookie,
       ...(r.method === "GET" ? {} : upload ? { body: Buffer.from("--x--\r\n"), type: "multipart/form-data; boundary=x" } : { json: {} }),
@@ -485,10 +486,22 @@ async function run(base: string, logFile: string): Promise<Case[]> {
         ...(String(page.headers["cache-control"]).includes("no-store") ? [] : ["/admin is not no-store"]),
         ...(String(page.headers["x-robots-tag"] ?? "").includes("noindex") ? [] : ["/admin has no noindex header"]),
         ...(/<meta name="robots" content="noindex/.test(page.text) ? [] : ["/admin has no robots meta"]),
+        ...(/frame-ancestors 'none'/.test(String(page.headers["content-security-policy"])) ? [] : ["/admin CSP lacks frame-ancestors 'none'"]),
+        ...(/unsafe-/.test(String(page.headers["content-security-policy"])) ? ["/admin CSP allows unsafe sources"] : []),
+        ...(/<script type="module"[^>]*src="\/admin\/assets\/[^"]+\.js"/.test(page.text) ? [] : ["/admin does not load the built app"]),
+        ...(await (async () => {
+          const src = /src="(\/admin\/assets\/[^"]+\.js)"/.exec(page.text)?.[1];
+          const asset = src ? await call(base, "GET", src) : null;
+          const missing = await call(base, "GET", "/admin/assets/missing-file.js");
+          return [
+            ...(asset && asset.status === 200 && String(asset.headers["cache-control"]).includes("immutable") ? [] : ["/admin app script not served as an immutable file"]),
+            ...judgeStatus("unknown admin asset", missing, 404),
+          ];
+        })()),
         ...(String((await call(base, "GET", "/api/healthz")).headers["x-robots-tag"] ?? "").includes("noindex") ? [] : ["/api has no noindex header"]),
         ...(indexable && !/Disallow: \/admin\//.test(robots.text) ? ["robots.txt does not disallow /admin/"] : []),
       ];
-      add(`admin placeholder, noindex and robots (${indexable ? "indexable" : "non-indexable"} mode)`, f);
+      add(`admin app page, CSP, noindex and robots (${indexable ? "indexable" : "non-indexable"} mode)`, f);
       const gz = await call(base, "GET", "/", { gzip: true });
       const apiGz = await call(base, "GET", "/api/healthz", { gzip: true });
       let unzipped = "";

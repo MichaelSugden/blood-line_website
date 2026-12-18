@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "node \"$npm_execpath\" --filter @workspace/site run dev",
-    "build": "node \"$npm_execpath\" --filter @workspace/site run build",
+    "build": "node \"$npm_execpath\" --filter \"@workspace/site...\" run build",
     "start": "node \"$npm_execpath\" --filter @workspace/site run start",
     "typecheck": "tsc --build",
     "db:local": "mkdir -p .data && pglite-server --db=.data/pglite --host=127.0.0.1 --port=5433 --max-connections=8",
@@ -18,14 +18,15 @@
     "seed": "node \"$npm_execpath\" --filter @workspace/scripts run seed",
     "check:copy": "node \"$npm_execpath\" --filter @workspace/content run check:copy",
     "copy:catalog": "node \"$npm_execpath\" --filter @workspace/content run catalog",
-    "test": "node \"$npm_execpath\" --filter @workspace/content --filter @workspace/site --filter @workspace/mail --filter @workspace/api-server run test",
+    "test": "node \"$npm_execpath\" --filter @workspace/content --filter @workspace/site --filter @workspace/mail --filter @workspace/api-server --filter @workspace/admin run test",
     "check:content": "node \"$npm_execpath\" --filter @workspace/content run check:content",
     "check:site": "node \"$npm_execpath\" --filter @workspace/scripts run check:site",
     "check:redirects": "node \"$npm_execpath\" --filter @workspace/scripts run check:redirects",
     "check:contact": "node \"$npm_execpath\" --filter @workspace/scripts run check:contact",
     "design-assets": "node \"$npm_execpath\" --filter @workspace/scripts run design-assets",
     "admin:create": "node \"$npm_execpath\" --filter @workspace/scripts run admin:create",
-    "check:admin-api": "node \"$npm_execpath\" --filter @workspace/scripts run check:admin-api"
+    "check:admin-api": "node \"$npm_execpath\" --filter @workspace/scripts run check:admin-api",
+    "check:admin-ui": "node \"$npm_execpath\" --filter @workspace/scripts run check:admin-ui"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",

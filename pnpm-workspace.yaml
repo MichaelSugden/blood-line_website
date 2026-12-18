@@ -44,3 +44,17 @@ catalog:
   "@xmldom/xmldom": 0.9.12
   busboy: ^1.6.0
   compression: ^1.8.1
+  # Added in B6 part B: admin app (TanStack Query, shadcn/ui helpers, TipTap editor) and the admin browser check.
+  "@tanstack/react-query": ^5.90.0
+  "@tiptap/core": ^3.10.0
+  "@tiptap/extension-blockquote": ^3.10.0
+  "@tiptap/extension-list": ^3.10.0
+  "@tiptap/extension-table": ^3.10.0
+  "@tiptap/pm": ^3.10.0
+  "@tiptap/react": ^3.10.0
+  "@tiptap/starter-kit": ^3.10.0
+  axe-core: ^4.11.0
+  class-variance-authority: ^0.7.1
+  clsx: ^2.1.1
+  playwright-core: 1.63.0
+  tailwind-merge: ^3.3.0

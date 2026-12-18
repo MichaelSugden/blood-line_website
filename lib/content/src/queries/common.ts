@@ -1,6 +1,6 @@
 import { type Database, schema } from "@workspace/db";
 import type { Locale } from "@workspace/i18n";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, type Column, eq, inArray, lte, ne, type SQL } from "drizzle-orm";
 import en from "../generated/fixed-copy.en.json";
 import nl from "../generated/fixed-copy.nl.json";
 import type { CatalogEntry, FixedCatalog } from "../copy/catalog";
@@ -14,7 +14,15 @@ export type ContentContext = {
   // R6: "highlight" until launch; "fallback" ships the "if not confirmed" text instead.
   confirm?: ConfirmMode;
   now?: Date;
+  // Draft preview for a signed-in admin user (api-design.md section 2): drafts, unpublished languages and scheduled
+  // posts are shown; archived items never are.
+  preview?: boolean;
 };
+
+type Live = Pick<ContentContext, "preview" | "now">;
+export const liveStatus = (ctx: Live, column: Column): SQL => (ctx.preview ? ne(column, "archived") : eq(column, "published"));
+export const liveLocale = (ctx: Live, column: Column): SQL | undefined => (ctx.preview ? undefined : eq(column, true));
+export const liveDate = (ctx: Live, column: Column): SQL | undefined => (ctx.preview ? undefined : lte(column, ctx.now ?? new Date()));
 
 export type Seo = { metaTitle: string; metaDescription: string; noindex: boolean };
 
@@ -89,13 +97,13 @@ export async function publishedPostSlugs(ctx: ContentContext): Promise<Set<strin
     .innerJoin(schema.posts, eq(schema.posts.id, schema.postTranslations.postId))
     .where(
       and(
-        eq(schema.posts.status, "published"),
-        eq(schema.postTranslations.isPublished, true),
+        liveStatus(ctx, schema.posts.status),
+        liveLocale(ctx, schema.postTranslations.isPublished),
         eq(schema.postTranslations.locale, ctx.locale),
       ),
     );
   const now = ctx.now ?? new Date();
-  return new Set(rows.filter((r) => r.at <= now).map((r) => r.slug));
+  return new Set(rows.filter((r) => ctx.preview || r.at <= now).map((r) => r.slug));
 }
 
 export async function richHtml(ctx: ContentContext, doc: unknown, posts?: Set<string>): Promise<string> {

@@ -1,4 +1,4 @@
-import { LOCALE_KEYS, pageBody, settingsBody } from "@workspace/api-zod";
+import { LOCALE_KEYS, pageBody, seoTextProblem, settingsBody } from "@workspace/api-zod";
 import { graphemeLength, SITE_SUFFIX } from "@workspace/content/copy";
 import { confirmPlain } from "@workspace/content/rich-text";
 import { schema } from "@workspace/db";
@@ -72,6 +72,8 @@ export function registerSiteRoutes(add: AddRoute, deps: ApiDeps) {
         else if (graphemeLength(confirmPlain(tr.metaTitle) + SITE_SUFFIX) > 60) fields[`${l}.metaTitle`] = "too_long";
         if (!tr.metaDescription.trim()) fields[`${l}.metaDescription`] = "missing";
         else if (graphemeLength(confirmPlain(tr.metaDescription)) > 155) fields[`${l}.metaDescription`] = "too_long";
+        if (seoTextProblem(tr.metaTitle, "title")) fields[`${l}.metaTitle`] = "invalid_characters";
+        if (seoTextProblem(tr.metaDescription, "description")) fields[`${l}.metaDescription`] = "invalid_characters";
       }
       if (Object.keys(fields).length) throw new ApiError(422, "publish_rules_failed", "the page fields break a publish rule", fields);
       const ogIds = LOCALE_KEYS.map((l) => body.translations[l].ogMediaId).filter((x): x is string => Boolean(x));

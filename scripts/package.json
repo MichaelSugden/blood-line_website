@@ -10,7 +10,8 @@
     "check:redirects": "tsx src/check-redirects.ts",
     "check:contact": "tsx src/check-contact.ts",
     "admin:create": "tsx src/admin-create.ts",
-    "check:admin-api": "tsx src/check-admin-api.ts"
+    "check:admin-api": "tsx src/check-admin-api.ts",
+    "check:admin-ui": "tsx src/check-admin-ui.ts"
   },
   "dependencies": {
     "@workspace/api-server": "workspace:*",
@@ -28,6 +29,8 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "tsx": "catalog:",
-    "@types/express": "catalog:"
+    "@types/express": "catalog:",
+    "playwright-core": "catalog:",
+    "axe-core": "catalog:"
   }
 }

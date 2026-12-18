@@ -2,7 +2,7 @@ import { schema } from "@workspace/db";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { CatalogEntry } from "../copy/catalog";
 import { confirmHtml, confirmPlain, hasConfirm } from "../rich-text/confirm";
-import { type ContentContext, finish, fixedCopy, fixedSeo, loadMedia, type MediaView, richHtml, type Seo } from "./common";
+import { type ContentContext, finish, liveStatus, fixedCopy, fixedSeo, loadMedia, type MediaView, richHtml, type Seo } from "./common";
 import {
   type CaseCard,
   type CaseStudyDetail,
@@ -87,7 +87,7 @@ async function clientLogos(ctx: ContentContext, homeOnly: boolean): Promise<Clie
     .from(schema.clientLogos)
     .where(
       and(
-        eq(schema.clientLogos.status, "published"),
+        liveStatus(ctx, schema.clientLogos.status),
         isNotNull(schema.clientLogos.permissionConfirmedAt),
         ...(homeOnly ? [eq(schema.clientLogos.showOnHome, true)] : []),
       ),

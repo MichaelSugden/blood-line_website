@@ -26,6 +26,9 @@
       "path": "./artifacts/api-server"
     },
     {
+      "path": "./artifacts/admin"
+    },
+    {
       "path": "./artifacts/site"
     },
     {

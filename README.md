@@ -51,8 +51,8 @@ Site settings read from the environment:
 
 | Command | What it does |
 |-|-|
-| `corepack pnpm dev` | Site server with Vite in middleware mode on http://localhost:3000 (applies migrations first) |
-| `corepack pnpm build` | Client build, SSR build and the bundled server in `artifacts/site/dist/` |
+| `corepack pnpm dev` | Site server with Vite in middleware mode on http://localhost:3000 (applies migrations first); the admin runs from its own Vite middleware at `/admin` with hot reload on port 24679 (`ADMIN_HMR_PORT`) |
+| `corepack pnpm build` | Admin app build (`artifacts/admin/dist/`), then the client build, SSR build and the bundled server in `artifacts/site/dist/`. The production server refuses to start without the admin build |
 | `corepack pnpm start` | Production server from the build (applies migrations first; `SKIP_MIGRATIONS=1` skips) |
 | `corepack pnpm typecheck` | TypeScript project references, all packages |
 | `corepack pnpm db:generate --name <name>` | New SQL migration in `lib/db/migrations/` from the Drizzle schema |
@@ -64,7 +64,7 @@ Site settings read from the environment:
 | `corepack pnpm check:copy --locale nl --expect 796` | The same for the Dutch copy (796 shipping lines) and `fixed-copy.nl.json` |
 | `corepack pnpm copy:catalog` / `copy:catalog nl` | Rewrites `lib/content/src/generated/fixed-copy.<locale>.json` after a copy change |
 | `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes and both languages (needs a seeded database) |
-| `corepack pnpm test` | Unit tests: copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie, page data, redirect rules, sitemaps and robots.txt (`artifacts/site`), mail headers, Reply-To encoding and the Resend provider (`lib/mail`), form token, client address and secrets (`artifacts/api-server`) |
+| `corepack pnpm test` | Unit tests: admin form fields against the save schemas, rich text output, the SEO text rule, sign-in return paths and preview links (`artifacts/admin`); copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie, page data, redirect rules, sitemaps and robots.txt (`artifacts/site`), mail headers, Reply-To encoding and the Resend provider (`lib/mail`), form token, client address and secrets (`artifacts/api-server`) |
 | `corepack pnpm check:site http://localhost:3000` | Against a running site: every English and Dutch URL from the copy files (cross-checked with `docs/strategy/sitemap.md`), filters and 404s, 72 cases: status, `lang`, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots meta and header, the language switch target, hreflang, and a text lint (dashes, curly quotes, raw placeholders, formal Dutch "u"/"uw"); plus robots.txt, the sitemaps and the `/media/` route. The URL given must equal the server's `SITE_URL` |
 | `corepack pnpm check:site http://localhost:3001 --indexable` | The same against a server with `SITE_INDEXABLE=true`: expects 23 hreflang pairs, the sitemap index and 24 URLs per language sitemap. Without the flag the check expects noindex everywhere, no hreflang and 404 sitemaps |
 | `corepack pnpm check:site <url> [--indexable] --self-test` | Feeds broken copies of real pages and surfaces to the same checks (29 cases, 35 with `--indexable`); each must fail with its own message |
@@ -75,6 +75,8 @@ Site settings read from the environment:
 | `... check:contact <url> --self-test` | Known-bad inputs and two planted providers for every judge of the check (21 cases); each must fail |
 | `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (48 cases), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates |
 | `... check:admin-api <url> --self-test` | Known-bad inputs for every judge, and three in-process copies of the real router with one guard removed each (17 cases); each must fail |
+| `APP_SECRET=<server's> corepack pnpm check:admin-ui <url> --server-log <file> [--engines chromium,webkit,firefox] [--shots <dir>] [--front https://localhost:3443]` | Admin app in real browsers against a production build (15 cases per engine, 17 in Chromium): sign in and out, Editor edits a service in both languages and publishes it, Admin-only navigation hidden and a forced Admin URL refused, invite accepted from the logged link, upload with alt text, attach and publish a case study, draft preview, redirect followed in one hop, submissions CSV, keyboard-only sign-in, edit and ordering with a visible focus ring, no console errors and no CSP violations; in Chromium also axe (WCAG 2.1 AA, no serious or critical issue) on 15 screens and screenshots at 1440 and 390 px. Same server and database rules as `check:admin-api`; deletes what it creates. WebKit needs `--front` (a TLS front made at run time; start the server with `SITE_URL=https://localhost:3443`). Browsers: see "Admin app" below |
+| `... check:admin-ui <url> --self-test [--engines ...]` | Known-bad inputs for every judge, plus planted defects in each real browser (low contrast for axe, an inline style for the CSP listener, a removed focus ring); 27 cases with all three engines, each must fail |
 | `corepack pnpm admin:create` | First Admin: prompts for email and password (the password is not shown), refuses weak passwords and refuses when an active Admin exists (`--additional` overrides). For scripts: `--email <address>` with the password on standard input |
 | `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
@@ -86,7 +88,7 @@ bash lib/db/proofs/check-tables.sh                 # table check on a throwaway 
 bash lib/content/proofs/check-copy.sh              # copy parser, mapping and both catalogs, 11 cases
 bash lib/content/proofs/check-tests.sh             # unit tests and two sabotaged renderer copies, 3 cases
 bash scripts/proofs/check-extract.sh               # redirect table count and seed-data freshness, 5 cases
-bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings), reads (port 5436), 15 cases
+bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings, redirects), deleted seed redirect re-inserted, reads (port 5436), 18 cases
 ```
 
 `scripts/proofs/check-extract.sh` needs the intake folder next to `03-build/` (it regenerates `scripts/seed-data/`); the
@@ -152,6 +154,7 @@ corepack pnpm check:redirects http://localhost:3001 --indexable
 
 | Folder | What it holds |
 |-|-|
+| `artifacts/admin/` | Admin single-page app at `/admin`: React 19, Vite (base `/admin/`), Tailwind 4 with shadcn/ui components, TanStack Query, wouter. `src/screens/` one file per area, `src/components/` form parts, rich text editor (TipTap, limited to the renderer's node types) and media picker, `src/lib/` API client and messages |
 | `artifacts/site/` | Express 5 server (`server.ts`: pages, `/media/<key>`, static files, API at `/api`); `src/pages/` templates T01 to T13, `src/components/` header, footer, cookie banner and shared blocks, `src/server/` page loader and head builder, `src/styles.css` the V2 design system on Tailwind 4 |
 | `artifacts/api-server/` | JSON API router: `src/auth/` (passwords, sessions, lockout, invite and reset tokens), `src/admin/` (content engine for the seven types, media, pages and settings, redirects, submissions, users, export and audit), `src/guard.ts` (roles and CSRF), `src/jobs.ts` (daily clean-up); and the contact form service (`src/contact/`) |
 | `lib/api-zod/` | Shared Zod schemas and limits: the contact form and every admin API body and query (`src/admin/`) |
@@ -165,8 +168,7 @@ corepack pnpm check:redirects http://localhost:3001 --indexable
 
 ## Admin API
 
-The admin screens (batch B6 part B) call a JSON API at `/api/auth` and `/api/admin`. Until they exist, `/admin` and
-every path below it answer a placeholder page (`noindex`, `no-store`, its own Content-Security-Policy).
+The admin app calls a JSON API at `/api/auth` and `/api/admin`.
 
 - Sign-in: email and password, scrypt (N=2^17, r=8, p=1, 16 byte salt, 64 byte key). The session cookie is
   `__Host-bl_session` (HttpOnly, Secure, SameSite=Strict, Path=/); a session ends after 2 hours idle or 12 hours in all,
@@ -174,7 +176,8 @@ every path below it answer a placeholder page (`noindex`, `no-store`, its own Co
   (429), as do 20 from one address.
 - Every POST, PUT, PATCH and DELETE needs an `Origin` from the allow list (`SITE_URL`, the `REPLIT_DOMAINS` and
   `REPLIT_DEV_DOMAIN` hosts, and `http://localhost:<PORT>` off production), `X-Requested-With: bloodline-admin` and a
-  JSON body (multipart only on `POST /api/admin/media`). Every API answer is `Cache-Control: no-store`.
+  JSON body (multipart only on `POST /api/admin/media` and `POST /api/admin/media/:id/replace`). Every API answer is
+  `Cache-Control: no-store`.
 - Invitations (72 hours) and reset links (1 hour) are single use and stored as hashes; a new link cancels the older one.
   While mail is the log provider the link is written to the server log at info level (`"event":"auth-link"`), never a
   password.
@@ -186,6 +189,32 @@ every path below it answer a placeholder page (`noindex`, `no-store`, its own Co
 - A daily clean-up (expired sessions and tokens, old rate-limit rows, submissions past the retention period, audit rows
   over 12 months) runs from admin traffic at most once a day across instances.
 
+## Admin app
+
+- `/admin` and every path below it answer the app's HTML with `noindex`, `Cache-Control: no-store` and a strict
+  Content-Security-Policy (`script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`); the built files under
+  `/admin/assets/` are cached for a year (their names carry a hash). In development the policy also allows the Vite
+  refresh script by its hash, inline styles and the hot reload socket.
+- Screens: sign in, accept invitation, forgotten and new password, account (name, password, sessions); dashboard
+  (counts, launch issues, failed notification emails for Admins); the seven content types with English and Dutch tabs
+  that show what each language still needs before it can be published, ordering with Move up and Move down; media
+  library (upload with alt text per language or decorative, replace, delete when unused); pages and SEO with live
+  character counts (title 48 before " | Bloodline", description 155); redirects with a test tool; and for Admins
+  submissions (CSV export, resend), users (invite, role, disable, reset link), settings and the audit log. Editors do
+  not see the Admin entries; the API refuses them anyway.
+- Preview: an edit screen links `?preview=1` on the public page. With a valid admin session the page shows drafts and
+  unpublished languages under a preview bar, with `noindex` and `Cache-Control: private, no-store`; without a session
+  the parameter is ignored (a draft answers 404) and the answer is still not cached.
+- SEO titles and descriptions refuse dashes used as punctuation, curly quotes and (in titles) the `|` character when a
+  page or item is saved live or published (technical SEO section 12).
+- Browsers for `check:admin-ui`: `playwright-core` 1.63.0 uses the Playwright browser cache
+  (`~/Library/Caches/ms-playwright`, or `PLAYWRIGHT_BROWSERS_PATH`): WebKit build 2359 and Firefox build 1543, and for
+  Chromium the newest `chromium_headless_shell-*` build there, or `PLAYWRIGHT_CHROMIUM_PATH`. Install with
+  `npx playwright@1.63.0 install webkit firefox chromium-headless-shell` if they are missing.
+- The session cookie `__Host-bl_session` is `Secure`. Chromium and Firefox keep it on `http://localhost`; WebKit
+  (Safari) drops it there, so sign-in loops back to the sign-in screen. Test Safari over https, for example through
+  `check:admin-ui --front`. Replit serves https, so deployments are not affected.
+
 ## Test accounts
 
 No account and no password is stored in this repository. To create the first Admin on a local database:
@@ -194,6 +223,8 @@ No account and no password is stored in this repository. To create the first Adm
 corepack pnpm admin:create                 # asks for email and password
 ```
 
-Further users are invited from the admin (`POST /api/admin/users`); the invitation link is in the server log while mail
-is the log provider. For a fixed local test account, keep its email and password in a git-ignored `.env.test.local`.
-`check:admin-api` makes its own Admin and Editor with passwords generated at run time and deletes them at the end.
+Then sign in at http://localhost:3000/admin/ and invite an Editor from Users. The invitation link shows on screen and
+is in the server log while mail is the log provider (`"event":"auth-link"`); open it in another browser profile to set
+the Editor's name and password. For a fixed local test account, keep its email and password in a git-ignored
+`.env.test.local`. `check:admin-api` and `check:admin-ui` make their own Admin and Editor with passwords generated at
+run time and delete them at the end.

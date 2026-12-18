@@ -84,6 +84,8 @@ export type Shell = {
   consent: Consent | null;
   gtmId: string | null;
   year: number;
+  // Draft preview bar (signed-in admin users only), with the address that leaves preview.
+  preview: { exit: string } | null;
 };
 
 export type PostDates = Record<string, { published: string; updated: string | null; iso: string; isoUpdated: string }>;

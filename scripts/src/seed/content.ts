@@ -489,15 +489,22 @@ export async function seedContent(db: Db, storage: Storage, copies: CopyContent[
     contactRecipients: settingsSeed.contactRecipients,
   }, { locked: editedInAdmin });
 
-  // Redirects: the 301 rows of the SEO table (keep rows are live pages, not redirects).
+  // Redirects: the 301 rows of the SEO table (keep rows are live pages, not redirects). Missing rows are inserted; an
+  // existing row is never overwritten, so admin edits survive a reseed (B6 ruling).
   for (const r of redirectsSeed.rows) {
-    await sync.row(schema.redirects, "redirects", eq(schema.redirects.fromPath, r.from), {
-      fromPath: r.from,
-      toPath: r.to,
-      statusCode: r.status,
-      source: "migration",
-      note: `technical-seo-requirements.md 2.4 row ${r.n} (group ${r.group})`,
-    });
+    await sync.row(
+      schema.redirects,
+      "redirects",
+      eq(schema.redirects.fromPath, r.from),
+      {
+        fromPath: r.from,
+        toPath: r.to,
+        statusCode: r.status,
+        source: "migration",
+        note: `technical-seo-requirements.md 2.4 row ${r.n} (group ${r.group})`,
+      },
+      { locked: () => true },
+    );
   }
 
   // Every item copy file must have been seeded.

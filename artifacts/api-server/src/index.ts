@@ -1,5 +1,6 @@
 import express, { type Request, type Router } from "express";
 import { registerContentRoutes } from "./admin/content";
+import { registerDashboardRoutes } from "./admin/dashboard";
 import { registerMediaRoutes } from "./admin/media";
 import { registerRedirectRoutes } from "./admin/redirects";
 import { registerSiteRoutes } from "./admin/site";
@@ -17,6 +18,7 @@ export * from "./deps";
 export { type Access, isAccessHandler, XRW_VALUE } from "./guard";
 export { listRoutes, type RouteInfo } from "./routes";
 export { hashPassword, passwordProblem, SCRYPT, verifyPassword } from "./auth/password";
+export { loadSession, readCookie } from "./auth/sessions";
 export { createSession, SESSION_COOKIE, SESSION_IDLE_MS, SESSION_ABSOLUTE_MS, sessionCookie, sha256Hex } from "./auth/sessions";
 export { TOKEN_TTL_MS } from "./auth/tokens";
 export { LOGIN_LIMITS } from "./auth/limits";
@@ -25,7 +27,9 @@ export { publishProblems, loadRecord } from "./admin/content";
 export { TYPES } from "./admin/content-types";
 export { cleanup, claimJob } from "./jobs";
 
-const isUpload = (req: Request) => req.method === "POST" && req.path === "/admin/media";
+// Multipart routes: the upload and the replace of a media file (a route pattern such as "/admin/media/:id/replace" matches too).
+export const isUploadRoute = (method: string, path: string) => method.toUpperCase() === "POST" && /^\/admin\/media(?:\/[^/]+\/replace)?$/.test(path);
+const isUpload = (req: Request) => isUploadRoute(req.method, req.path);
 
 // JSON API mounted by the site server at /api (ruling R1): auth, admin content, media, settings, redirects,
 // submissions, users, export and audit.
@@ -61,6 +65,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     }),
   );
   registerAuthRoutes(add, deps);
+  registerDashboardRoutes(add, deps);
   registerContentRoutes(add, deps);
   registerMediaRoutes(add, deps);
   registerSiteRoutes(add, deps);

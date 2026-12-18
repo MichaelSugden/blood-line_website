@@ -68,6 +68,12 @@
   .icon { width: 16px; height: 16px; flex: none; }
   body.locked { overflow: hidden; }
 
+  /* Draft preview bar (signed-in admin users only), in the page flow. */
+  .v2-preview { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 12px var(--spacing-inset); background: var(--color-lime); color: var(--color-ink); font: 400 15px/1.4 var(--font-sans); }
+  .v2-preview-links { display: flex; gap: 20px; }
+  .v2-preview a { color: var(--color-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .v2-preview a:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+
   /* Placeholder values awaiting the client's confirmation (ruling R6): highlighted on review hosts only. */
   html[data-review] [data-confirm] { background: rgb(159 239 6 / 0.16); box-shadow: 0 0 0 1px rgb(159 239 6 / 0.7); border-radius: 4px; }
 

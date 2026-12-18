@@ -3,7 +3,7 @@ import type { KeyService, Metric, ProcessStep } from "@workspace/db/schema";
 import { itemPath } from "@workspace/i18n";
 import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import { hasConfirm } from "../rich-text/confirm";
-import { type ContentContext, loadMedia, type MediaView, publishedPostSlugs, richHtml } from "./common";
+import { type ContentContext, liveDate, liveLocale, liveStatus, loadMedia, type MediaView, publishedPostSlugs, richHtml } from "./common";
 
 // Plain-text values with a placeholder are left out in fallback mode (they have no stored fallback).
 export const ships = (ctx: ContentContext, text: string | null | undefined): text is string =>
@@ -21,9 +21,9 @@ export async function loadServices(ctx: ContentContext): Promise<ServiceTeaser[]
     .innerJoin(schema.serviceTranslations, eq(schema.serviceTranslations.serviceId, schema.services.id))
     .where(
       and(
-        eq(schema.services.status, "published"),
+        liveStatus(ctx, schema.services.status),
         eq(schema.serviceTranslations.locale, ctx.locale),
-        eq(schema.serviceTranslations.isPublished, true),
+        liveLocale(ctx, schema.serviceTranslations.isPublished),
       ),
     )
     .orderBy(asc(schema.services.sortOrder));
@@ -57,9 +57,9 @@ export async function loadServiceDetail(ctx: ContentContext, slug: string): Prom
     .innerJoin(schema.serviceTranslations, eq(schema.serviceTranslations.serviceId, schema.services.id))
     .where(
       and(
-        eq(schema.services.status, "published"),
+        liveStatus(ctx, schema.services.status),
         eq(schema.serviceTranslations.locale, ctx.locale),
-        eq(schema.serviceTranslations.isPublished, true),
+        liveLocale(ctx, schema.serviceTranslations.isPublished),
         eq(schema.serviceTranslations.slug, slug),
       ),
     );
@@ -106,7 +106,7 @@ export async function loadLabels(ctx: ContentContext): Promise<LabelView[]> {
     .from(schema.labels)
     .innerJoin(schema.labelTranslations, eq(schema.labelTranslations.labelId, schema.labels.id))
     .where(
-      and(eq(schema.labels.status, "published"), eq(schema.labelTranslations.locale, ctx.locale), eq(schema.labelTranslations.isPublished, true)),
+      and(liveStatus(ctx, schema.labels.status), eq(schema.labelTranslations.locale, ctx.locale), liveLocale(ctx, schema.labelTranslations.isPublished)),
     )
     .orderBy(asc(schema.labels.sortOrder));
   const ids = rows.map((r) => r.labels.id);
@@ -116,7 +116,7 @@ export async function loadLabels(ctx: ContentContext): Promise<LabelView[]> {
     .select({ labelId: schema.locationLabels.labelId, code: schema.locations.countryCode })
     .from(schema.locationLabels)
     .innerJoin(schema.locations, eq(schema.locations.id, schema.locationLabels.locationId))
-    .where(and(inArray(schema.locationLabels.labelId, ids), eq(schema.locations.status, "published")))
+    .where(and(inArray(schema.locationLabels.labelId, ids), liveStatus(ctx, schema.locations.status)))
     .orderBy(asc(schema.locationLabels.sortOrder), asc(schema.locations.sortOrder));
   const services = await loadServices(ctx);
   const delivered = await ctx.db
@@ -158,9 +158,9 @@ export async function loadLocations(ctx: ContentContext): Promise<LocationView[]
     .innerJoin(schema.locationTranslations, eq(schema.locationTranslations.locationId, schema.locations.id))
     .where(
       and(
-        eq(schema.locations.status, "published"),
+        liveStatus(ctx, schema.locations.status),
         eq(schema.locationTranslations.locale, ctx.locale),
-        eq(schema.locationTranslations.isPublished, true),
+        liveLocale(ctx, schema.locationTranslations.isPublished),
       ),
     )
     .orderBy(asc(schema.locations.sortOrder));
@@ -193,9 +193,9 @@ export async function publishedTeam(ctx: ContentContext): Promise<TeamMemberView
     .innerJoin(schema.teamMemberTranslations, eq(schema.teamMemberTranslations.teamMemberId, schema.teamMembers.id))
     .where(
       and(
-        eq(schema.teamMembers.status, "published"),
+        liveStatus(ctx, schema.teamMembers.status),
         eq(schema.teamMemberTranslations.locale, ctx.locale),
-        eq(schema.teamMemberTranslations.isPublished, true),
+        liveLocale(ctx, schema.teamMemberTranslations.isPublished),
       ),
     )
     .orderBy(asc(schema.teamMembers.sortOrder));
@@ -239,9 +239,9 @@ type CaseRow = { case_studies: typeof schema.caseStudies.$inferSelect; case_stud
 
 async function caseRows(ctx: ContentContext, slug?: string): Promise<CaseRow[]> {
   const conditions = [
-    eq(schema.caseStudies.status, "published"),
+    liveStatus(ctx, schema.caseStudies.status),
     eq(schema.caseStudyTranslations.locale, ctx.locale),
-    eq(schema.caseStudyTranslations.isPublished, true),
+    liveLocale(ctx, schema.caseStudyTranslations.isPublished),
   ];
   if (slug) conditions.push(eq(schema.caseStudyTranslations.slug, slug));
   return ctx.db
@@ -319,7 +319,7 @@ export async function loadCaseStudy(ctx: ContentContext, slug: string): Promise<
     .select({ key: schema.labels.key, name: schema.labels.name })
     .from(schema.caseStudyLabels)
     .innerJoin(schema.labels, eq(schema.labels.id, schema.caseStudyLabels.labelId))
-    .where(and(eq(schema.caseStudyLabels.caseStudyId, c.id), eq(schema.labels.status, "published")))
+    .where(and(eq(schema.caseStudyLabels.caseStudyId, c.id), liveStatus(ctx, schema.labels.status)))
     .orderBy(asc(schema.caseStudyLabels.sortOrder));
   // More case studies: three others, sharing a service first, then newest (data-model.md 4.11).
   const others = (await loadCaseCards(ctx)).filter((x) => x.id !== c.id);
@@ -369,11 +369,11 @@ type PostRow = { posts: typeof schema.posts.$inferSelect; post_translations: typ
 
 async function postRows(ctx: ContentContext, slug?: string): Promise<PostRow[]> {
   const conditions = [
-    eq(schema.posts.status, "published"),
+    liveStatus(ctx, schema.posts.status),
     eq(schema.postTranslations.locale, ctx.locale),
-    eq(schema.postTranslations.isPublished, true),
+    liveLocale(ctx, schema.postTranslations.isPublished),
     // A future date schedules the post.
-    lte(schema.posts.publishedAt, ctx.now ?? new Date()),
+    liveDate(ctx, schema.posts.publishedAt),
   ];
   if (slug) conditions.push(eq(schema.postTranslations.slug, slug));
   return ctx.db
@@ -386,7 +386,7 @@ async function postRows(ctx: ContentContext, slug?: string): Promise<PostRow[]> 
 
 async function toPostCards(ctx: ContentContext, rows: PostRow[]): Promise<PostCard[]> {
   if (!rows.length) return [];
-  const labels = await ctx.db.select().from(schema.labels).where(eq(schema.labels.status, "published"));
+  const labels = await ctx.db.select().from(schema.labels).where(liveStatus(ctx, schema.labels.status));
   const media = await loadMedia(ctx, rows.map((r) => r.posts.coverMediaId));
   return rows.map(({ posts: p, post_translations: t }) => {
     const label = labels.find((l) => l.id === p.labelId);
@@ -435,7 +435,7 @@ export async function loadPost(ctx: ContentContext, slug: string): Promise<PostD
   const [pair] = await ctx.db
     .select()
     .from(schema.postTranslations)
-    .where(and(eq(schema.postTranslations.postId, p.id), eq(schema.postTranslations.locale, other), eq(schema.postTranslations.isPublished, true)));
+    .where(and(eq(schema.postTranslations.postId, p.id), eq(schema.postTranslations.locale, other), liveLocale(ctx, schema.postTranslations.isPublished)));
   const media = await loadMedia(ctx, [t.ogMediaId]);
   return {
     ...card!,

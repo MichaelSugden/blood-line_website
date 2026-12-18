@@ -2,7 +2,11 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist/types",
-    "rootDir": "src"
+    "rootDir": "src",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ]
   },
   "include": [
     "src/**/*.ts"
