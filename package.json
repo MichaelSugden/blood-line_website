@@ -1,0 +1,27 @@
+{
+  "name": "bloodline-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10+sha512.d3f54fd81d194586d220d5aeb3989e627aa3cd0ad8a26162bae2a4a6e0a4178d5e99056d8d33f63034b0633da942c7f59f843baba3716a9837a826c9aaa01e4a",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node \"$npm_execpath\" --filter @workspace/site run dev",
+    "build": "node \"$npm_execpath\" --filter @workspace/site run build",
+    "start": "node \"$npm_execpath\" --filter @workspace/site run start",
+    "typecheck": "tsc --build",
+    "db:local": "mkdir -p .data && pglite-server --db=.data/pglite --host=127.0.0.1 --port=5433 --max-connections=8",
+    "db:generate": "node \"$npm_execpath\" --filter @workspace/db run generate",
+    "db:migrate": "node \"$npm_execpath\" --filter @workspace/db run migrate",
+    "db:check": "node \"$npm_execpath\" --filter @workspace/db run check:tables",
+    "seed": "node \"$npm_execpath\" --filter @workspace/scripts run seed"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite-socket": "catalog:",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

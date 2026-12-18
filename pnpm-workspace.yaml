@@ -1,0 +1,36 @@
+packages:
+  - artifacts/*
+  - lib/*
+  - scripts
+
+# A new npm release must be a day old before it is installed (as in the generated Replit default).
+minimumReleaseAge: 1440
+
+onlyBuiltDependencies:
+  - esbuild
+
+# Versions from stack-decision.md section 2, "The default, as generated".
+catalog:
+  "@electric-sql/pglite": 0.6.3
+  "@electric-sql/pglite-socket": 0.3.4
+  "@tailwindcss/vite": ^4.1.14
+  "@types/express": ^5.0.3
+  "@types/node": ^22.10.0
+  "@types/pg": ^8.15.0
+  "@types/react": ^19.1.0
+  "@types/react-dom": ^19.1.0
+  "@vitejs/plugin-react": ^5.0.4
+  drizzle-kit: ^0.31.10
+  drizzle-orm: ^0.45.2
+  esbuild: 0.27.3
+  express: ^5.2.1
+  pg: ^8.22.0
+  pino: ^10.0.0
+  pino-http: ^11.0.0
+  react: 19.1.0
+  react-dom: 19.1.0
+  tailwindcss: ^4.1.14
+  tsx: ^4.20.0
+  typescript: ~5.9.3
+  vite: ^7.3.2
+  wouter: ^3.3.5

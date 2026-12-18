@@ -1,5 +1,9 @@
 node_modules/
 dist/
 .env*
+!.env.example
+.data/
+worklog-*.md
 .DS_Store
 *.log
+*.tsbuildinfo

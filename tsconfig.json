@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./lib/i18n" },
+    { "path": "./lib/db" },
+    { "path": "./artifacts/api-server" },
+    { "path": "./artifacts/site" },
+    { "path": "./scripts" }
+  ]
+}
