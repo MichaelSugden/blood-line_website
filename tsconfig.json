@@ -1,10 +1,29 @@
 {
   "files": [],
   "references": [
-    { "path": "./lib/i18n" },
-    { "path": "./lib/db" },
-    { "path": "./artifacts/api-server" },
-    { "path": "./artifacts/site" },
-    { "path": "./scripts" }
+    {
+      "path": "./lib/i18n"
+    },
+    {
+      "path": "./lib/db"
+    },
+    {
+      "path": "./lib/content"
+    },
+    {
+      "path": "./lib/storage"
+    },
+    {
+      "path": "./lib/images"
+    },
+    {
+      "path": "./artifacts/api-server"
+    },
+    {
+      "path": "./artifacts/site"
+    },
+    {
+      "path": "./scripts"
+    }
   ]
 }

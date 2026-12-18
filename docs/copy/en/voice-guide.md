@@ -125,3 +125,53 @@ label names, BEEF MODE and client names stay as they are.
 4.6 **Length.** Dutch runs longer. Re-measure every V2 string flagged in `worklog.md` section 8 in Dutch before handover.
 
 4.7 **Post B2** ("verschil SEO en SEA") is written in this round, Dutch only.
+
+## 5. Dutch round 1 (2026-12-18)
+
+Rules settled while writing the Dutch files in `nl/`. Section 4 still applies; this section adds to it.
+
+5.1 **Service names.** One Dutch name per service, used as the H1, in every list, link and post card, and one short form
+for the contact form. Sentence case after the first word, "&" kept where the English has it.
+
+| English name | Dutch name (H1 and lists) | Form option |
+|-|-|-|
+| Strategic Growth & Brand Strategy | Strategische groei & merkstrategie | Merkstrategie |
+| Performance & Digital Marketing | Performance & digitale marketing | Performance marketing |
+| Content & Creative Production | Content & creatieve productie | Contentcreatie |
+| Technology, Data & Conversion | Technologie, data & conversie | Technologie, data en conversie |
+| Flexible Development & Offshore Delivery | Flexibele ontwikkeling & offshore delivery | Offshore development |
+| Collaborative Consulting | Marketingadvies & regie (proposal, open question N1) | Marketingadvies |
+
+The other two form options are "Full service" and "Anders". "Full service" stays in English: it is the term Dutch
+buyers search for.
+
+5.2 **Calls to action.** "Get in touch" is "Neem contact op" on every surface (header, drawer, closing eyebrow and second
+button). "Contact us" as a primary button becomes "Stuur ons een bericht", so the two closing buttons differ. The form
+button is "Start het gesprek". Nothing promises a call, a date or a reply time, except the one confirmed line on the
+thank-you page.
+
+5.3 **Navigation labels.** Home, Diensten, Cases, Over ons, Team, Contact (the strategy's proposals, confirmed). Footer
+headings: Juridisch, Snel naar, Contact.
+
+5.4 **Numbers, money, dates and time.** Decimal comma (60,5%), thousands with a full stop (7.000.000), money as "EUR 4.080"
+(the builder may show the euro sign), dates as "15 januari 2027" (month in lower case), time as "9.00 tot 17.00 uur".
+"Over" before a figure is "meer dan". The lint flags an English thousands comma, a one-digit decimal point and a clock
+colon.
+
+5.5 **Accents.** The Dutch files may use only these letters outside plain ASCII, by code point: U+00E9, U+00E8, U+00EB,
+U+00EF, U+00F6, U+00FC, U+00C9, U+00CB, U+00CF, U+00D6, U+00E1, U+00F3, U+00FA, U+00EA. "Een" carries acute accents only
+where it means "one" and the stress matters. English files and this guide stay plain ASCII.
+
+5.6 **House words in Dutch.** Besides the English list: the Dutch singular and plural of each reserved word in 2.8; the
+hype words naadloos, baanbrekend, revolutionair, wereldklasse, synergie, ongeevenaard (with its diaeresis), onovertroffen;
+the booking words boek (any form), geboekt, agenda, kalender, inplannen, ingepland, afspraak. "Toonaangevend" is allowed
+where a client is described, as in the ForaVida case.
+
+5.7 **Labels in the third person.** On About, a label is "het team" or "het", because "we" on the group's pages means the
+group. Taglines and descriptions keep the label's own wording, including the Bloodline Apps lines named in D9.
+
+5.8 **Links to pages with no Dutch version.** A Dutch page links only to Dutch URLs. A link whose only target is an English
+page (post B3) is left out of the Dutch file and logged, not pointed at the English page.
+
+5.9 **Quoted client material.** A translated quotation (the Indeed mailing) is marked as a translation until the client
+sends the original text; if the original uses "u", the quotation keeps it.

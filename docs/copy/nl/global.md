@@ -87,7 +87,9 @@
 
 - [fixed] Eyebrow (p): Neem contact op
 - [fixed] Heading (h2): Laten we praten over je groei.
-- [fixed] Intro (p): Klaar om op te schalen? Leg vandaag nog contact met ons team van specialisten.
+- [fixed] Intro (p): Klaar om op te schalen? Praat vandaag nog met onze specialisten.
+> The intro is shorter than a word-for-word translation: the literal version ran one line longer than V2 at 97 of 115
+> widths (`worklog.md` section 8).
 - [fixed] Primary button (a.v2-btn): Stuur ons een bericht
 - [fixed] Second button (a.v2-ghost): Neem contact op
 - [fixed] Email button (a.v2-ghost, mailto): info@bloodline.agency

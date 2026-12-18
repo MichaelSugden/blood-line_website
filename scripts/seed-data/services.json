@@ -1,0 +1,63 @@
+[
+  {
+    "key": "brand-strategy",
+    "anchor": "strategic-growth",
+    "labels": [
+      "vandenbusken"
+    ],
+    "page": "service-brand-strategy",
+    "sortOrder": 0
+  },
+  {
+    "key": "performance-marketing",
+    "anchor": "performance-marketing",
+    "labels": [
+      "aspen-digital",
+      "rank-monitor",
+      "digitl-sky"
+    ],
+    "page": "service-performance-marketing",
+    "sortOrder": 1
+  },
+  {
+    "key": "content-production",
+    "anchor": "content-creation",
+    "labels": [
+      "digitl-sky"
+    ],
+    "page": "service-content-production",
+    "sortOrder": 2
+  },
+  {
+    "key": "technology-data-conversion",
+    "anchor": "technology",
+    "labels": [
+      "bloodline-apps",
+      "rank-monitor"
+    ],
+    "page": "service-technology-data-conversion",
+    "sortOrder": 3
+  },
+  {
+    "key": "offshore-development",
+    "anchor": "flexible-development",
+    "labels": [
+      "bloodline-apps"
+    ],
+    "page": "service-offshore-development",
+    "sortOrder": 4
+  },
+  {
+    "key": "marketing-consultancy",
+    "anchor": "collaborative",
+    "labels": [
+      "aspen-digital",
+      "bloodline-apps",
+      "digitl-sky",
+      "vandenbusken",
+      "rank-monitor"
+    ],
+    "page": "service-marketing-consultancy",
+    "sortOrder": 5
+  }
+]

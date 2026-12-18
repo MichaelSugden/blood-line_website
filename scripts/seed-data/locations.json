@@ -1,0 +1,51 @@
+[
+  {
+    "city": "Amsterdam",
+    "displayName": "Amsterdam",
+    "countryCode": "NL",
+    "region": "europe",
+    "sortOrder": 0
+  },
+  {
+    "city": "Hilversum",
+    "displayName": "Hilversum",
+    "countryCode": "NL",
+    "region": "europe",
+    "sortOrder": 1
+  },
+  {
+    "city": "Valencia",
+    "displayName": "Valencia",
+    "countryCode": "ES",
+    "region": "europe",
+    "sortOrder": 2
+  },
+  {
+    "city": "Cape Town",
+    "displayName": "Cape Town",
+    "countryCode": "ZA",
+    "region": "africa",
+    "sortOrder": 3
+  },
+  {
+    "city": "George",
+    "displayName": "George",
+    "countryCode": "ZA",
+    "region": "africa",
+    "sortOrder": 4
+  },
+  {
+    "city": "East London",
+    "displayName": "East London",
+    "countryCode": "ZA",
+    "region": "africa",
+    "sortOrder": 5
+  },
+  {
+    "city": "Gqeberha",
+    "displayName": "Gqeberha (Port Elizabeth)",
+    "countryCode": "ZA",
+    "region": "africa",
+    "sortOrder": 6
+  }
+]

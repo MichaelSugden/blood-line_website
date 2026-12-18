@@ -4,6 +4,21 @@
     "outDir": "dist/types",
     "rootDir": "src"
   },
-  "include": ["src/**/*.ts"],
-  "references": [{ "path": "../lib/db" }]
+  "include": [
+    "src/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "../lib/db"
+    },
+    {
+      "path": "../lib/content"
+    },
+    {
+      "path": "../lib/storage"
+    },
+    {
+      "path": "../lib/images"
+    }
+  ]
 }

@@ -1,0 +1,2190 @@
+{
+  "404": {
+    "1.heading": {
+      "text": "Page not found",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.text": {
+      "text": "The link may be out of date, or the address may have a typo. These pages will help you find your way:",
+      "tag": "p",
+      "element": "Text",
+      "field": "fixed"
+    },
+    "1.link-1-to": {
+      "text": "Home",
+      "tag": "a",
+      "element": "Link 1, to /",
+      "field": "fixed",
+      "href": "/"
+    },
+    "1.link-2-to-services": {
+      "text": "Services",
+      "tag": "a",
+      "element": "Link 2, to /services/",
+      "field": "fixed",
+      "href": "/services/"
+    },
+    "1.link-3-to-case-studies": {
+      "text": "Case studies",
+      "tag": "a",
+      "element": "Link 3, to /case-studies/",
+      "field": "fixed",
+      "href": "/case-studies/"
+    },
+    "1.link-4-to-contact": {
+      "text": "Contact",
+      "tag": "a",
+      "element": "Link 4, to /contact/",
+      "field": "fixed",
+      "href": "/contact/"
+    }
+  },
+  "about": {
+    "1.heading": {
+      "text": "About Bloodline Group",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.paragraph-1": {
+      "text": "Bloodline is built on a simple truth: we are connected by more than work. We share a mindset, a standard and a responsibility towards each other and the brands we build.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "1.paragraph-2": {
+      "text": "We are a family of specialists. Different disciplines, different cultures, one shared DNA: strategy, creativity, performance and production, aligned from day one.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "1.paragraph-3": {
+      "text": "Clients choose Bloodline because they don't want fragmentation. They want depth without complexity: one accountable team that challenges when needed, listens when it matters and delivers work that moves the business forward.",
+      "tag": "p",
+      "element": "Paragraph 3",
+      "field": "fixed"
+    },
+    "1.paragraph-4": {
+      "text": "Our labels bring their own expertise and character, but we operate as one dedicated team. That gives you specialist strength, collective ownership and a relationship that feels close, not corporate.",
+      "tag": "p",
+      "element": "Paragraph 4",
+      "field": "fixed"
+    },
+    "2.section-heading": {
+      "text": "Why clients choose Bloodline",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "2.reason-1-title": {
+      "text": "Direct access, no handovers",
+      "tag": "h3",
+      "element": "Reason 1 title",
+      "field": "fixed"
+    },
+    "2.reason-1-text": {
+      "text": "One strategic partner and one accountable team, from the first conversation to delivery.",
+      "tag": "p",
+      "element": "Reason 1 text",
+      "field": "fixed"
+    },
+    "2.reason-2-title": {
+      "text": "True expertise in every discipline",
+      "tag": "h3",
+      "element": "Reason 2 title",
+      "field": "fixed"
+    },
+    "2.reason-2-text": {
+      "text": "Specialist depth across brand, creative, performance, digital and production.",
+      "tag": "p",
+      "element": "Reason 2 text",
+      "field": "fixed"
+    },
+    "2.reason-3-title": {
+      "text": "Experience at every stage",
+      "tag": "h3",
+      "element": "Reason 3 title",
+      "field": "fixed"
+    },
+    "2.reason-3-text": {
+      "text": "Senior involvement from day one.",
+      "tag": "p",
+      "element": "Reason 3 text",
+      "field": "fixed"
+    },
+    "2.reason-4-title": {
+      "text": "Built to last, built for results",
+      "tag": "h3",
+      "element": "Reason 4 title",
+      "field": "fixed"
+    },
+    "2.reason-4-text": {
+      "text": "Clear priorities, measurable progress and a long-term partnership.",
+      "tag": "p",
+      "element": "Reason 4 text",
+      "field": "fixed"
+    },
+    "3.section-heading": {
+      "text": "Our specialised team",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "3.paragraph-1": {
+      "text": "Bloodline brings together specialised agencies, each with clear ownership and a recognisable team. You always know who you work with, who leads what and how the disciplines connect.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "3.paragraph-2": {
+      "text": "What makes the difference is how we collaborate. No internal silos, no competition between labels. We build together, learn together and take shared responsibility for results.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "3.statement": {
+      "text": "You don't hire five agencies. You work with one connected team.",
+      "tag": "p.stmt",
+      "element": "Statement",
+      "field": "fixed"
+    },
+    "4.team-link-pattern-to-about-us-meet-the-team-label-anchor-id": {
+      "text": "Meet the {label name} team",
+      "tag": "a",
+      "element": "Team link pattern, to /about-us/meet-the-team/?label={anchor id}",
+      "field": "fixed",
+      "href": "/about-us/meet-the-team/?label={anchor"
+    },
+    "4.website-link-pattern-external": {
+      "text": "Visit the {label name} website",
+      "tag": "a",
+      "element": "Website link pattern, external",
+      "field": "fixed"
+    },
+    "4.services-line-label": {
+      "text": "Services:",
+      "tag": "p",
+      "element": "Services line label",
+      "field": "fixed"
+    },
+    "4.services-line-items": {
+      "text": "{service names this label delivers}",
+      "tag": "a",
+      "element": "Services line items",
+      "field": "CT1.name"
+    },
+    "4.1.heading": {
+      "text": "Aspen Digital",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.1.discipline-line": {
+      "text": "SEO & SEA",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.1.countries": {
+      "text": "Netherlands",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.1.description": {
+      "text": "Growth is often found where others stop looking. For [CONFIRM: over 20 years], Aspen Digital has combined deep search expertise with its own data tools to uncover the hidden potential of the brands it works with. From SEO and SEA to social media, the team closes the gap between being seen and being chosen, turning digital visibility into measurable, long-term revenue.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description",
+      "ifNotConfirmed": "Growth is often found where others stop looking. Aspen Digital combines deep search expertise with its own data tools to uncover the hidden potential of the brands it works with. From SEO and SEA to social media, the team closes the gap between being seen and being chosen, turning digital visibility into measurable, long-term revenue."
+    },
+    "4.2.heading": {
+      "text": "Bloodline Apps",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.2.discipline-line": {
+      "text": "UX/UI Design",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.2.countries": {
+      "text": "South Africa, Netherlands",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.2.description": {
+      "text": "Your users deserve a digital experience that feels like second nature. From South Africa and the Netherlands, Bloodline Apps partners with start-ups and gaming trailblazers to turn deep research into intuitive, human-centred design. By combining creativity with smart AI automation, the team simplifies the complex and creates journeys that build lasting trust and keep your audience coming back.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description"
+    },
+    "4.3.heading": {
+      "text": "Digitl Sky",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.3.discipline-line": {
+      "text": "Content",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.3.countries": {
+      "text": "South Africa",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.3.description": {
+      "text": "Real growth happens where strategy meets storytelling. From performance marketing to high-end videography, Digitl Sky brings the specialist expertise a brand needs to scale globally. Built on service and humility, its team of [CONFIRM: 30+ creators] works with one simple mindset: your win is our win.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description",
+      "ifNotConfirmed": "Real growth happens where strategy meets storytelling. From performance marketing to high-end videography, Digitl Sky brings the specialist expertise a brand needs to scale globally. Built on service and humility, its team of creators works with one simple mindset: your win is our win."
+    },
+    "4.4.heading": {
+      "text": "vandenbusken",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.4.discipline-line": {
+      "text": "Strategy & Brand",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.4.countries": {
+      "text": "Netherlands",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.4.description": {
+      "text": "Taking a brand from B to A takes more than creativity: it takes a challenge. The team at vandenbusken dives deep into a brand's why to build campaigns that are as pragmatic as they are ingenious. By combining a critical eye with a genuine heart for the audience, it delivers results-driven work that doesn't just reach people but moves them.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description"
+    },
+    "4.5.heading": {
+      "text": "Rank Monitor",
+      "tag": "h3",
+      "element": "Heading",
+      "field": "CT4.name"
+    },
+    "4.5.discipline-line": {
+      "text": "SEO & Data",
+      "tag": "p",
+      "element": "Discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "4.5.countries": {
+      "text": "Netherlands, Spain, South Africa",
+      "tag": "p",
+      "element": "Countries",
+      "field": "CT4.countries"
+    },
+    "4.5.description": {
+      "text": "Visibility is the foundation of digital growth. For [CONFIRM: over 20 years], Rank Monitor has provided the high-quality data and deep competitive analysis that brands need to stay ahead. It turns long experience in search into clear, actionable insights, so you can understand your market, outpace your competition and get the most from your website.",
+      "tag": "p",
+      "element": "Description",
+      "field": "CT4.description",
+      "ifNotConfirmed": "Visibility is the foundation of digital growth. Rank Monitor provides the high-quality data and deep competitive analysis that brands need to stay ahead. It turns experience in search into clear, actionable insights, so you can understand your market, outpace your competition and get the most from your website."
+    },
+    "5.section-heading": {
+      "text": "Built for long-term partnerships",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "5.paragraph-1": {
+      "text": "Growth is not a sprint. It takes consistency, honesty and the courage to make better decisions over time.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "5.paragraph-2": {
+      "text": "We invest in people, expertise and structure so partnerships can last and results can compound. We show up, we stay sharp and we treat your brand as if it were our own.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    }
+  },
+  "blog": {
+    "1.heading": {
+      "text": "Bloodline blog",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Marketing insights from the specialists behind our labels, on SEO, paid media, content, UX and development. Written for marketing and business decision makers.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.card-title-linked-to-the-post": {
+      "text": "{post title}",
+      "tag": "h2",
+      "element": "Card title, linked to the post",
+      "field": "CT3.title"
+    },
+    "2.date": {
+      "text": "{day} {month in words} {year}",
+      "tag": "time",
+      "element": "Date",
+      "field": "CT3.published_date"
+    },
+    "2.label-only-when-set": {
+      "text": "{label name}",
+      "tag": "p",
+      "element": "Label, only when set",
+      "field": "CT4.name"
+    },
+    "2.excerpt": {
+      "text": "{excerpt}",
+      "tag": "p",
+      "element": "Excerpt",
+      "field": "CT3.excerpt"
+    },
+    "3.pagination-name": {
+      "text": "Blog pages",
+      "tag": "nav aria-label",
+      "element": "Pagination name",
+      "field": "fixed"
+    },
+    "3.previous-link": {
+      "text": "Newer articles",
+      "tag": "a",
+      "element": "Previous link",
+      "field": "fixed"
+    },
+    "3.next-link": {
+      "text": "Older articles",
+      "tag": "a",
+      "element": "Next link",
+      "field": "fixed"
+    },
+    "3.page-link-name": {
+      "text": "Page {n}",
+      "tag": "a aria-label",
+      "element": "Page link name",
+      "field": "fixed"
+    },
+    "3.current-page": {
+      "text": "Page {n}",
+      "tag": "span, aria-current",
+      "element": "Current page",
+      "field": "fixed"
+    },
+    "5.published-label": {
+      "text": "Published",
+      "tag": "span",
+      "element": "Published label",
+      "field": "fixed"
+    },
+    "5.updated-label-only-when-the-updated-date-differs": {
+      "text": "Updated",
+      "tag": "span",
+      "element": "Updated label, only when the updated date differs",
+      "field": "fixed"
+    },
+    "5.author-line-only-when-an-author-is-set": {
+      "text": "Written by {first name} {surname}, {role}",
+      "tag": "p",
+      "element": "Author line, only when an author is set",
+      "field": "fixed"
+    },
+    "5.label-line-only-when-a-label-is-set": {
+      "text": "{label name}",
+      "tag": "p",
+      "element": "Label line, only when a label is set",
+      "field": "fixed"
+    },
+    "5.related-links-heading-shown-when-a-related-service-or-case-is-set": {
+      "text": "Related reading",
+      "tag": "h2",
+      "element": "Related links heading, shown when a related service or case is set",
+      "field": "fixed"
+    },
+    "5.related-service-link-pattern": {
+      "text": "{service name}",
+      "tag": "a",
+      "element": "Related service link pattern",
+      "field": "fixed"
+    },
+    "5.related-case-link-pattern": {
+      "text": "The {client name} case study",
+      "tag": "a",
+      "element": "Related case link pattern",
+      "field": "fixed"
+    },
+    "5.more-posts-heading-hidden-when-there-are-none": {
+      "text": "More articles",
+      "tag": "h2",
+      "element": "More posts heading, hidden when there are none",
+      "field": "fixed"
+    }
+  },
+  "case-studies": {
+    "1.heading": {
+      "text": "Case studies",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Results matter, but how you get there matters too. These case studies show how our labels work as one team, and what changed for each client in clarity, growth and impact.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.filter-group-name": {
+      "text": "Filter case studies by discipline",
+      "tag": "nav aria-label",
+      "element": "Filter group name",
+      "field": "fixed"
+    },
+    "2.first-chip-to-the-unfiltered-page": {
+      "text": "All",
+      "tag": "a",
+      "element": "First chip, to the unfiltered page",
+      "field": "fixed"
+    },
+    "2.discipline-chip-to-service-slug": {
+      "text": "{service name}",
+      "tag": "a",
+      "element": "Discipline chip, to ?service={slug}",
+      "field": "CT1.name"
+    },
+    "2.result-line-visually-hidden-announced-after-filtering": {
+      "text": "Showing case studies for {service name}",
+      "tag": "p",
+      "element": "Result line, visually hidden, announced after filtering",
+      "field": "fixed"
+    },
+    "3.card-client": {
+      "text": "{client name}",
+      "tag": "p",
+      "element": "Card client",
+      "field": "CT2.client_name"
+    },
+    "3.card-title-linked-to-the-case": {
+      "text": "{card title}",
+      "tag": "h2",
+      "element": "Card title, linked to the case",
+      "field": "CT2.card_title"
+    },
+    "3.discipline-tags-name-visually-hidden": {
+      "text": "Disciplines:",
+      "tag": "p",
+      "element": "Discipline tags name, visually hidden",
+      "field": "fixed"
+    },
+    "3.discipline-tag-linked-to-the-service-page": {
+      "text": "{service name}",
+      "tag": "a",
+      "element": "Discipline tag, linked to the service page",
+      "field": "CT1.name"
+    },
+    "5.discipline-tags-name-visually-hidden": {
+      "text": "Disciplines:",
+      "tag": "p",
+      "element": "Discipline tags name, visually hidden",
+      "field": "fixed"
+    },
+    "5.result-figures-name-visually-hidden": {
+      "text": "Results at a glance",
+      "tag": "h2",
+      "element": "Result figures name, visually hidden",
+      "field": "fixed"
+    },
+    "5.section-1-number": {
+      "text": "01",
+      "tag": "span, aria-hidden",
+      "element": "Section 1 number",
+      "field": "fixed"
+    },
+    "5.section-1-heading": {
+      "text": "About the company",
+      "tag": "h2",
+      "element": "Section 1 heading",
+      "field": "fixed"
+    },
+    "5.section-2-number": {
+      "text": "02",
+      "tag": "span, aria-hidden",
+      "element": "Section 2 number",
+      "field": "fixed"
+    },
+    "5.section-2-heading": {
+      "text": "The challenge",
+      "tag": "h2",
+      "element": "Section 2 heading",
+      "field": "fixed"
+    },
+    "5.section-3-number": {
+      "text": "03",
+      "tag": "span, aria-hidden",
+      "element": "Section 3 number",
+      "field": "fixed"
+    },
+    "5.section-3-heading": {
+      "text": "The strategy",
+      "tag": "h2",
+      "element": "Section 3 heading",
+      "field": "fixed"
+    },
+    "5.section-4-number": {
+      "text": "04",
+      "tag": "span, aria-hidden",
+      "element": "Section 4 number",
+      "field": "fixed"
+    },
+    "5.section-4-heading": {
+      "text": "The results",
+      "tag": "h2",
+      "element": "Section 4 heading",
+      "field": "fixed"
+    },
+    "5.labels-heading": {
+      "text": "Labels involved",
+      "tag": "h2",
+      "element": "Labels heading",
+      "field": "fixed"
+    },
+    "5.label-link-to-about-us-anchor-id": {
+      "text": "{label name}",
+      "tag": "a",
+      "element": "Label link, to /about-us/#{anchor id}",
+      "field": "CT4.name",
+      "href": "/about-us/#{anchor"
+    },
+    "5.more-cases-heading": {
+      "text": "More case studies",
+      "tag": "h2",
+      "element": "More cases heading",
+      "field": "fixed"
+    },
+    "5.image-gallery-name-only-when-more-images-are-set": {
+      "text": "More from this project",
+      "tag": "p",
+      "element": "Image gallery name, only when more images are set",
+      "field": "fixed"
+    }
+  },
+  "contact": {
+    "1.heading": {
+      "text": "Contact us",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.lead": {
+      "text": "Ready to move forward with a team that feels close and works like one?",
+      "tag": "p",
+      "element": "Lead",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "Tell us what you want to achieve and what is getting in the way. We will respond honestly and without pressure: a good conversation, and a clear next step.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "1.call-line": {
+      "text": "Prefer to talk it through? Say so in your message, add a phone number and tell us when suits you.",
+      "tag": "p",
+      "element": "Call line",
+      "field": "fixed"
+    },
+    "2.form-name": {
+      "text": "Contact form",
+      "tag": "form aria-label",
+      "element": "Form name",
+      "field": "fixed"
+    },
+    "2.required-fields-note": {
+      "text": "Fields marked * are required.",
+      "tag": "p",
+      "element": "Required fields note",
+      "field": "fixed"
+    },
+    "2.field-1-label": {
+      "text": "Name *",
+      "tag": "label",
+      "element": "Field 1 label",
+      "field": "fixed"
+    },
+    "2.field-2-label": {
+      "text": "Email *",
+      "tag": "label",
+      "element": "Field 2 label",
+      "field": "fixed"
+    },
+    "2.field-3-label": {
+      "text": "Company",
+      "tag": "label",
+      "element": "Field 3 label",
+      "field": "fixed"
+    },
+    "2.field-4-label": {
+      "text": "What are you looking for? *",
+      "tag": "label",
+      "element": "Field 4 label",
+      "field": "fixed"
+    },
+    "2.field-4-first-option-not-selectable": {
+      "text": "Choose an option",
+      "tag": "option",
+      "element": "Field 4 first option, not selectable",
+      "field": "fixed"
+    },
+    "2.field-4-option-1": {
+      "text": "Brand strategy",
+      "tag": "option",
+      "element": "Field 4 option 1",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-2": {
+      "text": "Performance marketing",
+      "tag": "option",
+      "element": "Field 4 option 2",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-3": {
+      "text": "Content production",
+      "tag": "option",
+      "element": "Field 4 option 3",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-4": {
+      "text": "Technology, data and conversion",
+      "tag": "option",
+      "element": "Field 4 option 4",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-5": {
+      "text": "Offshore development",
+      "tag": "option",
+      "element": "Field 4 option 5",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-6": {
+      "text": "Marketing consultancy",
+      "tag": "option",
+      "element": "Field 4 option 6",
+      "field": "CT1.form_option_label"
+    },
+    "2.field-4-option-7": {
+      "text": "Full service",
+      "tag": "option",
+      "element": "Field 4 option 7",
+      "field": "fixed"
+    },
+    "2.field-4-option-8": {
+      "text": "Other",
+      "tag": "option",
+      "element": "Field 4 option 8",
+      "field": "fixed"
+    },
+    "2.field-5-label": {
+      "text": "Message",
+      "tag": "label",
+      "element": "Field 5 label",
+      "field": "fixed"
+    },
+    "2.field-5-helper-text": {
+      "text": "What do you want to achieve, and what is in the way?",
+      "tag": "p",
+      "element": "Field 5 helper text",
+      "field": "fixed"
+    },
+    "2.privacy-line": {
+      "text": "We use the details you send to reply to your message. Read how we handle personal data in our privacy policy.",
+      "tag": "p",
+      "element": "Privacy line",
+      "field": "fixed"
+    },
+    "2.privacy-link-to-privacy-policy": {
+      "text": "privacy policy",
+      "tag": "a",
+      "element": "Privacy link, to /privacy-policy/",
+      "field": "fixed",
+      "href": "/privacy-policy/"
+    },
+    "2.submit-button": {
+      "text": "Start the conversation",
+      "tag": "button",
+      "element": "Submit button",
+      "field": "fixed"
+    },
+    "2.submit-button-while-sending": {
+      "text": "Sending...",
+      "tag": "button",
+      "element": "Submit button while sending",
+      "field": "fixed"
+    },
+    "3.error-summary-heading-shown-above-the-form-after-a-failed-submit": {
+      "text": "Please check the form",
+      "tag": "h2",
+      "element": "Error summary heading, shown above the form after a failed submit",
+      "field": "fixed"
+    },
+    "3.error-summary-text": {
+      "text": "Some fields need your attention. Each one is marked below.",
+      "tag": "p",
+      "element": "Error summary text",
+      "field": "fixed"
+    },
+    "3.name-missing": {
+      "text": "Enter your name.",
+      "tag": "p",
+      "element": "Name missing",
+      "field": "fixed"
+    },
+    "3.email-missing": {
+      "text": "Enter your email address.",
+      "tag": "p",
+      "element": "Email missing",
+      "field": "fixed"
+    },
+    "3.email-not-valid": {
+      "text": "Enter an email address in the format name@example.com.",
+      "tag": "p",
+      "element": "Email not valid",
+      "field": "fixed"
+    },
+    "3.option-not-chosen": {
+      "text": "Choose what you are looking for.",
+      "tag": "p",
+      "element": "Option not chosen",
+      "field": "fixed"
+    },
+    "3.message-too-long": {
+      "text": "Your message is too long. Shorten it to {max} characters or fewer.",
+      "tag": "p",
+      "element": "Message too long",
+      "field": "fixed"
+    },
+    "3.sending-failed": {
+      "text": "Your message could not be sent. Please try again, or email us at info@bloodline.agency.",
+      "tag": "p",
+      "element": "Sending failed",
+      "field": "fixed"
+    },
+    "3.sending-failed-email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Sending failed, email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "4.section-heading": {
+      "text": "Locations",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "4.country-group-heading": {
+      "text": "{country}",
+      "tag": "h3",
+      "element": "Country group heading",
+      "field": "CT7.country"
+    },
+    "4.city": {
+      "text": "{display name}",
+      "tag": "li",
+      "element": "City",
+      "field": "CT7.display_name"
+    },
+    "5.section-heading": {
+      "text": "Email us",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "5.email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "5.office-hours": {
+      "text": "[CONFIRM: Monday to Friday, 9:00 to 17:00]",
+      "tag": "p",
+      "element": "Office hours",
+      "field": "fixed"
+    }
+  },
+  "global": {
+    "1.skip-link": {
+      "text": "Skip to content",
+      "tag": "a",
+      "element": "Skip link",
+      "field": "fixed"
+    },
+    "1.logo-image-alt": {
+      "text": "Bloodline",
+      "tag": "img alt",
+      "element": "Logo image alt",
+      "field": "fixed"
+    },
+    "1.main-navigation-name": {
+      "text": "Main",
+      "tag": "nav aria-label",
+      "element": "Main navigation name",
+      "field": "fixed"
+    },
+    "1.nav-item-1": {
+      "text": "Home",
+      "tag": "a",
+      "element": "Nav item 1",
+      "field": "fixed"
+    },
+    "1.nav-item-2": {
+      "text": "Services",
+      "tag": "a",
+      "element": "Nav item 2",
+      "field": "fixed"
+    },
+    "1.nav-item-3": {
+      "text": "Case studies",
+      "tag": "a",
+      "element": "Nav item 3",
+      "field": "fixed"
+    },
+    "1.nav-item-4": {
+      "text": "About",
+      "tag": "a",
+      "element": "Nav item 4",
+      "field": "fixed"
+    },
+    "1.nav-item-5": {
+      "text": "Meet the team",
+      "tag": "a",
+      "element": "Nav item 5",
+      "field": "fixed"
+    },
+    "1.nav-item-6": {
+      "text": "Contact",
+      "tag": "a",
+      "element": "Nav item 6",
+      "field": "fixed"
+    },
+    "1.header-button": {
+      "text": "Get in touch",
+      "tag": "a.v2-btn",
+      "element": "Header button",
+      "field": "fixed"
+    },
+    "1.linkedin-icon-link-name": {
+      "text": "Bloodline on LinkedIn",
+      "tag": "a aria-label",
+      "element": "LinkedIn icon link name",
+      "field": "fixed"
+    },
+    "1.menu-button-name": {
+      "text": "Menu",
+      "tag": "button, visually hidden text",
+      "element": "Menu button name",
+      "field": "fixed"
+    },
+    "2.close-button-name": {
+      "text": "Close menu",
+      "tag": "button, visually hidden text",
+      "element": "Close button name",
+      "field": "fixed"
+    },
+    "2.drawer-navigation-name": {
+      "text": "Main menu",
+      "tag": "nav aria-label",
+      "element": "Drawer navigation name",
+      "field": "fixed"
+    },
+    "2.drawer-button": {
+      "text": "Get in touch",
+      "tag": "a.v2-btn",
+      "element": "Drawer button",
+      "field": "fixed"
+    },
+    "3.switch-group-name": {
+      "text": "Language",
+      "tag": "nav aria-label",
+      "element": "Switch group name",
+      "field": "fixed"
+    },
+    "3.current-language": {
+      "text": "EN",
+      "tag": "span, aria-current",
+      "element": "Current language",
+      "field": "fixed"
+    },
+    "3.other-language": {
+      "text": "NL",
+      "tag": "a, lang=\"nl\", hreflang=\"nl\"",
+      "element": "Other language",
+      "field": "fixed"
+    },
+    "3.other-language-accessible-name": {
+      "text": "Nederlands",
+      "tag": "a aria-label, lang=\"nl\"",
+      "element": "Other language accessible name",
+      "field": "fixed"
+    },
+    "4.breadcrumb-navigation-name": {
+      "text": "Breadcrumb",
+      "tag": "nav aria-label",
+      "element": "Breadcrumb navigation name",
+      "field": "fixed"
+    },
+    "4.first-crumb": {
+      "text": "Home",
+      "tag": "a",
+      "element": "First crumb",
+      "field": "fixed"
+    },
+    "4.crumb-names": {
+      "text": "Services, Case studies, About, Meet the team, Blog, Contact, Privacy policy, Terms of service",
+      "tag": "a",
+      "element": "Crumb names",
+      "field": "fixed"
+    },
+    "5.footer-logo-alt": {
+      "text": "Bloodline",
+      "tag": "img alt",
+      "element": "Footer logo alt",
+      "field": "fixed"
+    },
+    "5.brand-tagline": {
+      "text": "One team of specialists, connected by one Bloodline.",
+      "tag": "p",
+      "element": "Brand tagline",
+      "field": "fixed"
+    },
+    "5.column-1-heading": {
+      "text": "Legal",
+      "tag": "h2",
+      "element": "Column 1 heading",
+      "field": "fixed"
+    },
+    "5.legal-link-1": {
+      "text": "Privacy policy",
+      "tag": "a",
+      "element": "Legal link 1",
+      "field": "fixed"
+    },
+    "5.legal-link-2": {
+      "text": "Terms of service",
+      "tag": "a",
+      "element": "Legal link 2",
+      "field": "fixed"
+    },
+    "5.legal-link-3": {
+      "text": "LinkedIn",
+      "tag": "a",
+      "element": "Legal link 3",
+      "field": "fixed"
+    },
+    "5.legal-link-4-proposed-addition-q21": {
+      "text": "Cookie settings",
+      "tag": "button",
+      "element": "Legal link 4, proposed addition Q21",
+      "field": "fixed"
+    },
+    "5.column-2-heading": {
+      "text": "Quick links",
+      "tag": "h2",
+      "element": "Column 2 heading",
+      "field": "fixed"
+    },
+    "5.quick-links": {
+      "text": "Home, Services, Case studies, About, Meet the team, Contact",
+      "tag": "a",
+      "element": "Quick links",
+      "field": "fixed"
+    },
+    "5.quick-link-shown-only-when-the-language-has-a-published-post-q20": {
+      "text": "Blog",
+      "tag": "a",
+      "element": "Quick link, shown only when the language has a published post, Q20",
+      "field": "fixed"
+    },
+    "5.column-3-heading": {
+      "text": "Get in touch",
+      "tag": "h2",
+      "element": "Column 3 heading",
+      "field": "fixed"
+    },
+    "5.email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "5.office-hours": {
+      "text": "[CONFIRM: Monday to Friday, 9:00 to 17:00]",
+      "tag": "p",
+      "element": "Office hours",
+      "field": "fixed"
+    },
+    "5.copyright": {
+      "text": "{copyright sign} {current year} Bloodline. All rights reserved.",
+      "tag": "p",
+      "element": "Copyright",
+      "field": "fixed"
+    },
+    "6.eyebrow": {
+      "text": "Get in touch",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "6.heading": {
+      "text": "Let's talk about your growth.",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "6.intro": {
+      "text": "Ready to scale? Connect with our team of specialists today.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "6.primary-button": {
+      "text": "Contact us",
+      "tag": "a.v2-btn",
+      "element": "Primary button",
+      "field": "fixed"
+    },
+    "6.second-button": {
+      "text": "Get in touch",
+      "tag": "a.v2-ghost",
+      "element": "Second button",
+      "field": "fixed"
+    },
+    "6.email-button": {
+      "text": "info@bloodline.agency",
+      "tag": "a.v2-ghost, mailto",
+      "element": "Email button",
+      "field": "fixed"
+    },
+    "7.banner-heading": {
+      "text": "Cookies on this website",
+      "tag": "h2",
+      "element": "Banner heading",
+      "field": "fixed"
+    },
+    "7.banner-text": {
+      "text": "We use necessary cookies to make this website work. With your permission, we also use analytics cookies to see how visitors use the site, so we can improve it.",
+      "tag": "p",
+      "element": "Banner text",
+      "field": "fixed"
+    },
+    "7.banner-text-second-line": {
+      "text": "You can change your choice at any time under Cookie settings at the bottom of every page.",
+      "tag": "p",
+      "element": "Banner text, second line",
+      "field": "fixed"
+    },
+    "7.button-1": {
+      "text": "Accept all",
+      "tag": "button",
+      "element": "Button 1",
+      "field": "fixed"
+    },
+    "7.button-2": {
+      "text": "Reject all",
+      "tag": "button",
+      "element": "Button 2",
+      "field": "fixed"
+    },
+    "7.button-3": {
+      "text": "Choose cookies",
+      "tag": "button",
+      "element": "Button 3",
+      "field": "fixed"
+    },
+    "7.privacy-link": {
+      "text": "Read our privacy policy",
+      "tag": "a",
+      "element": "Privacy link",
+      "field": "fixed"
+    },
+    "7.settings-panel-heading": {
+      "text": "Cookie settings",
+      "tag": "h2",
+      "element": "Settings panel heading",
+      "field": "fixed"
+    },
+    "7.category-1-name": {
+      "text": "Necessary",
+      "tag": "h3",
+      "element": "Category 1 name",
+      "field": "fixed"
+    },
+    "7.category-1-text": {
+      "text": "Needed for the website to work. They are always on.",
+      "tag": "p",
+      "element": "Category 1 text",
+      "field": "fixed"
+    },
+    "7.category-1-state": {
+      "text": "Always on",
+      "tag": "span",
+      "element": "Category 1 state",
+      "field": "fixed"
+    },
+    "7.category-2-name": {
+      "text": "Analytics",
+      "tag": "h3",
+      "element": "Category 2 name",
+      "field": "fixed"
+    },
+    "7.category-2-text": {
+      "text": "Help us understand how visitors use the website, so we can improve it.",
+      "tag": "p",
+      "element": "Category 2 text",
+      "field": "fixed"
+    },
+    "7.category-3-name-only-if-the-container-has-marketing-tags": {
+      "text": "Marketing",
+      "tag": "h3",
+      "element": "Category 3 name, only if the container has marketing tags",
+      "field": "fixed"
+    },
+    "7.category-3-text-only-if-the-container-has-marketing-tags": {
+      "text": "Used to measure our advertising and to show relevant ads on other websites.",
+      "tag": "p",
+      "element": "Category 3 text, only if the container has marketing tags",
+      "field": "fixed"
+    },
+    "7.toggle-state-on": {
+      "text": "On",
+      "tag": "span, visually hidden",
+      "element": "Toggle state on",
+      "field": "fixed"
+    },
+    "7.toggle-state-off": {
+      "text": "Off",
+      "tag": "span, visually hidden",
+      "element": "Toggle state off",
+      "field": "fixed"
+    },
+    "7.save-button": {
+      "text": "Save my choices",
+      "tag": "button",
+      "element": "Save button",
+      "field": "fixed"
+    },
+    "8.blog-index-with-no-published-post-in-this-language": {
+      "text": "No articles have been published in English.",
+      "tag": "p",
+      "element": "Blog index with no published post in this language",
+      "field": "fixed"
+    },
+    "8.blog-index-link-under-the-empty-line": {
+      "text": "Read our case studies",
+      "tag": "a",
+      "element": "Blog index, link under the empty line",
+      "field": "fixed"
+    },
+    "8.team-page-with-no-published-member": {
+      "text": "No team profiles are published at the moment. You can read about each of our labels on the About page.",
+      "tag": "p",
+      "element": "Team page with no published member",
+      "field": "fixed"
+    },
+    "8.team-page-link-in-that-line": {
+      "text": "About page",
+      "tag": "a",
+      "element": "Team page, link in that line",
+      "field": "fixed"
+    },
+    "8.team-filter-with-an-unknown-label-in-the-address": {
+      "text": "No team members match this filter.",
+      "tag": "p",
+      "element": "Team filter with an unknown label in the address",
+      "field": "fixed"
+    },
+    "8.team-filter-reset-link": {
+      "text": "Show the whole team",
+      "tag": "a",
+      "element": "Team filter, reset link",
+      "field": "fixed"
+    },
+    "8.case-study-filter-with-an-unknown-discipline-in-the-address": {
+      "text": "No case studies match this filter.",
+      "tag": "p",
+      "element": "Case study filter with an unknown discipline in the address",
+      "field": "fixed"
+    },
+    "8.case-study-filter-reset-link": {
+      "text": "Show all case studies",
+      "tag": "a",
+      "element": "Case study filter, reset link",
+      "field": "fixed"
+    }
+  },
+  "home": {
+    "1.eyebrow": {
+      "text": "Bloodline Group",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "1.heading": {
+      "text": "One team of specialists, connected by one Bloodline.",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "We help ambitious brands grow through strategy, creativity, marketing and technology, with one point of contact and a team that works like a family.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "1.chip-1-anchor-labels": {
+      "text": "Our labels",
+      "tag": "a",
+      "element": "Chip 1, anchor #labels",
+      "field": "fixed"
+    },
+    "1.chip-2-anchor-cases": {
+      "text": "Case studies",
+      "tag": "a",
+      "element": "Chip 2, anchor #cases",
+      "field": "fixed"
+    },
+    "1.button-to-contact": {
+      "text": "Connect with our team",
+      "tag": "a.v2-btn",
+      "element": "Button, to /contact/",
+      "field": "fixed",
+      "href": "/contact/"
+    },
+    "1.link-anchor-family": {
+      "text": "Get to know us",
+      "tag": "a",
+      "element": "Link, anchor #family",
+      "field": "fixed"
+    },
+    "2.eyebrow": {
+      "text": "One family, two continents",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "2.heading": {
+      "text": "Meet the team behind the Bloodline",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "2.intro": {
+      "text": "We are a connected family of specialists, active across Europe and Africa. Our labels each bring their own expertise, team and culture, and we collaborate as one dedicated team.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.link-to-about-us-meet-the-team": {
+      "text": "Meet the team",
+      "tag": "a",
+      "element": "Link, to /about-us/meet-the-team/",
+      "field": "fixed",
+      "href": "/about-us/meet-the-team/"
+    },
+    "2.card-1-tag": {
+      "text": "01 / Europe",
+      "tag": "p",
+      "element": "Card 1 tag",
+      "field": "CT7.region"
+    },
+    "2.card-1-heading": {
+      "text": "Netherlands, Spain",
+      "tag": "h3",
+      "element": "Card 1 heading",
+      "field": "CT7.country"
+    },
+    "2.card-1-cities": {
+      "text": "Amsterdam, Hilversum and Valencia",
+      "tag": "p",
+      "element": "Card 1 cities",
+      "field": "CT7.city"
+    },
+    "2.card-1-image-alt": {
+      "text": "Canal houses in Amsterdam at sunset",
+      "tag": "img alt",
+      "element": "Card 1 image alt",
+      "field": "fixed"
+    },
+    "2.card-2-tag": {
+      "text": "02 / Africa",
+      "tag": "p",
+      "element": "Card 2 tag",
+      "field": "CT7.region"
+    },
+    "2.card-2-heading": {
+      "text": "South Africa",
+      "tag": "h3",
+      "element": "Card 2 heading",
+      "field": "CT7.country"
+    },
+    "2.card-2-cities": {
+      "text": "Cape Town, George, East London and Gqeberha",
+      "tag": "p",
+      "element": "Card 2 cities",
+      "field": "CT7.city"
+    },
+    "2.card-2-image-alt": {
+      "text": "Cape Town and Table Mountain from the air",
+      "tag": "img alt",
+      "element": "Card 2 image alt",
+      "field": "fixed"
+    },
+    "3.eyebrow": {
+      "text": "Why we exist",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "3.heading": {
+      "text": "Built for integrated challenges",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "3.lead": {
+      "text": "Growth is complex today: channels shift fast, technology keeps evolving and expectations keep rising. That is exactly why we work as Bloodline, a connected family of specialists built for integrated challenges.",
+      "tag": "p.lead",
+      "element": "Lead",
+      "field": "fixed"
+    },
+    "3.paragraph-2": {
+      "text": "Instead of pushing everything through one agency, or splitting the work across separate agencies that never fully align, we bring depth and speed together.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "3.paragraph-3": {
+      "text": "Our labels work as one dedicated team on your challenge, grounded in trust, honesty and shared ownership. You get clear direction, strong ideas and execution that holds up at every touchpoint.",
+      "tag": "p",
+      "element": "Paragraph 3",
+      "field": "fixed"
+    },
+    "3.optional-link-line-only-if-seo-q14-is-approved": {
+      "text": "See how the disciplines fit together in our services.",
+      "tag": "p",
+      "element": "Optional link line, only if SEO-Q14 is approved",
+      "field": "fixed"
+    },
+    "3.optional-link-text-to-services": {
+      "text": "our services",
+      "tag": "a",
+      "element": "Optional link text, to /services/",
+      "field": "fixed",
+      "href": "/services/"
+    },
+    "4.heading": {
+      "text": "Why choose Bloodline",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "4.step-1-number": {
+      "text": "01",
+      "tag": "span, aria-hidden",
+      "element": "Step 1 number",
+      "field": "fixed"
+    },
+    "4.step-1-title": {
+      "text": "Direct access, no handovers",
+      "tag": "h3",
+      "element": "Step 1 title",
+      "field": "fixed"
+    },
+    "4.step-1-text": {
+      "text": "One strategic partner, one accountable team",
+      "tag": "p",
+      "element": "Step 1 text",
+      "field": "fixed"
+    },
+    "4.step-2-number": {
+      "text": "02",
+      "tag": "span, aria-hidden",
+      "element": "Step 2 number",
+      "field": "fixed"
+    },
+    "4.step-2-title": {
+      "text": "True expertise in every discipline",
+      "tag": "h3",
+      "element": "Step 2 title",
+      "field": "fixed"
+    },
+    "4.step-2-text": {
+      "text": "Specialist depth across brand, creative, performance, digital and production",
+      "tag": "p",
+      "element": "Step 2 text",
+      "field": "fixed"
+    },
+    "4.step-3-number": {
+      "text": "03",
+      "tag": "span, aria-hidden",
+      "element": "Step 3 number",
+      "field": "fixed"
+    },
+    "4.step-3-title": {
+      "text": "Experience at every stage",
+      "tag": "h3",
+      "element": "Step 3 title",
+      "field": "fixed"
+    },
+    "4.step-3-text": {
+      "text": "Senior involvement from day one",
+      "tag": "p",
+      "element": "Step 3 text",
+      "field": "fixed"
+    },
+    "4.step-4-number": {
+      "text": "04",
+      "tag": "span, aria-hidden",
+      "element": "Step 4 number",
+      "field": "fixed"
+    },
+    "4.step-4-title": {
+      "text": "Built to last, built for results",
+      "tag": "h3",
+      "element": "Step 4 title",
+      "field": "fixed"
+    },
+    "4.step-4-text": {
+      "text": "Clear priorities, measurable progress, long-term partnership",
+      "tag": "p",
+      "element": "Step 4 text",
+      "field": "fixed"
+    },
+    "5.heading": {
+      "text": "The group in numbers",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "5.intro": {
+      "text": "Our labels each bring their own expertise, team and culture, and we collaborate as one dedicated group.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "5.figure-1": {
+      "text": "05",
+      "tag": "b",
+      "element": "Figure 1",
+      "field": "CT4 count"
+    },
+    "5.figure-1-label": {
+      "text": "specialised labels",
+      "tag": "span",
+      "element": "Figure 1 label",
+      "field": "fixed"
+    },
+    "5.figure-2": {
+      "text": "[CONFIRM: 07]",
+      "tag": "b",
+      "element": "Figure 2",
+      "field": "fixed"
+    },
+    "5.figure-2-label": {
+      "text": "offices in the Netherlands, Spain and South Africa",
+      "tag": "span",
+      "element": "Figure 2 label",
+      "field": "fixed"
+    },
+    "5.figure-3": {
+      "text": "[CONFIRM: 43]",
+      "tag": "b",
+      "element": "Figure 3",
+      "field": "fixed"
+    },
+    "5.figure-3-label": {
+      "text": "specialists in one team",
+      "tag": "span",
+      "element": "Figure 3 label",
+      "field": "fixed"
+    },
+    "5.figure-4": {
+      "text": "[CONFIRM: 20+]",
+      "tag": "b",
+      "element": "Figure 4",
+      "field": "fixed"
+    },
+    "5.figure-4-label": {
+      "text": "years of search expertise at Aspen Digital and Rank Monitor",
+      "tag": "span",
+      "element": "Figure 4 label",
+      "field": "fixed"
+    },
+    "5.figure-5": {
+      "text": "[CONFIRM: 30+]",
+      "tag": "b",
+      "element": "Figure 5",
+      "field": "fixed"
+    },
+    "5.figure-5-label": {
+      "text": "creators at Digitl Sky",
+      "tag": "span",
+      "element": "Figure 5 label",
+      "field": "fixed"
+    },
+    "6.eyebrow": {
+      "text": "Our values",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "6.heading": {
+      "text": "How we work",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "6.card-1-tag": {
+      "text": "01 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 1 tag",
+      "field": "fixed"
+    },
+    "6.card-1-title": {
+      "text": "A partner, not a vendor",
+      "tag": "h3",
+      "element": "Card 1 title",
+      "field": "fixed"
+    },
+    "6.card-1-text": {
+      "text": "We don't work transactionally. We work alongside our clients as partners: we take ownership and care about the outcome and the people behind it. That means honest advice, clear expectations and doing what is right for the long term, even when that means saying no.",
+      "tag": "p",
+      "element": "Card 1 text",
+      "field": "fixed"
+    },
+    "6.card-2-tag": {
+      "text": "02 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 2 tag",
+      "field": "fixed"
+    },
+    "6.card-2-title": {
+      "text": "No nonsense, no politics",
+      "tag": "h3",
+      "element": "Card 2 title",
+      "field": "fixed"
+    },
+    "6.card-2-text": {
+      "text": "We keep things simple. No internal politics, no inflated decks, no empty promises. Just clear plans, clear communication and work that delivers.",
+      "tag": "p",
+      "element": "Card 2 text",
+      "field": "fixed"
+    },
+    "6.card-3-tag": {
+      "text": "03 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 3 tag",
+      "field": "fixed"
+    },
+    "6.card-3-title": {
+      "text": "Treat clients like family",
+      "tag": "h3",
+      "element": "Card 3 title",
+      "field": "fixed"
+    },
+    "6.card-3-text": {
+      "text": "We care about the people we work with. Clients never feel like just another project, and our teams are built on trust, responsibility and mutual respect. That mindset shows in how we collaborate, how we communicate and how we show up when it matters.",
+      "tag": "p",
+      "element": "Card 3 text",
+      "field": "fixed"
+    },
+    "6.card-4-tag": {
+      "text": "04 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 4 tag",
+      "field": "fixed"
+    },
+    "6.card-4-title": {
+      "text": "One connected team",
+      "tag": "h3",
+      "element": "Card 4 title",
+      "field": "fixed"
+    },
+    "6.card-4-text": {
+      "text": "Many companies ask for integrated work but end up with fragmentation: too many interfaces, too little ownership. Bloodline's structure is built to prevent that. You get one point of contact and direct access to specialist teams who work together daily, aligned from strategy to delivery.",
+      "tag": "p",
+      "element": "Card 4 text",
+      "field": "fixed"
+    },
+    "6.card-5-tag": {
+      "text": "05 / 05",
+      "tag": "p, aria-hidden",
+      "element": "Card 5 tag",
+      "field": "fixed"
+    },
+    "6.card-5-title": {
+      "text": "Strategy and execution",
+      "tag": "h3",
+      "element": "Card 5 title",
+      "field": "fixed"
+    },
+    "6.card-5-text": {
+      "text": "Great ideas only matter when they land in the real world. We combine strategic direction, creative thinking and hands-on delivery, so every touchpoint feels consistent and every effort supports growth.",
+      "tag": "p",
+      "element": "Card 5 text",
+      "field": "fixed"
+    },
+    "7.eyebrow": {
+      "text": "The group",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "7.heading": {
+      "text": "Our specialised labels",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "7.card-tag-pattern": {
+      "text": "{two-digit position} / {discipline line}",
+      "tag": "span",
+      "element": "Card tag pattern",
+      "field": "CT4.discipline_line"
+    },
+    "7.card-badge": {
+      "text": "{countries, joined with commas}",
+      "tag": "span",
+      "element": "Card badge",
+      "field": "CT4.countries"
+    },
+    "7.card-heading": {
+      "text": "{label name}",
+      "tag": "h3",
+      "element": "Card heading",
+      "field": "CT4.name"
+    },
+    "7.card-tagline": {
+      "text": "{label tagline}",
+      "tag": "p",
+      "element": "Card tagline",
+      "field": "CT4.tagline"
+    },
+    "7.aspen-digital-discipline-line": {
+      "text": "SEO & SEA",
+      "tag": "span",
+      "element": "Aspen Digital discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.aspen-digital-countries": {
+      "text": "Netherlands",
+      "tag": "span",
+      "element": "Aspen Digital countries",
+      "field": "CT4.countries"
+    },
+    "7.aspen-digital-tagline": {
+      "text": "Uncovering hidden potential through data",
+      "tag": "p",
+      "element": "Aspen Digital tagline",
+      "field": "CT4.tagline"
+    },
+    "7.bloodline-apps-discipline-line": {
+      "text": "UX/UI Design",
+      "tag": "span",
+      "element": "Bloodline Apps discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.bloodline-apps-countries": {
+      "text": "South Africa, Netherlands",
+      "tag": "span",
+      "element": "Bloodline Apps countries",
+      "field": "CT4.countries"
+    },
+    "7.bloodline-apps-tagline": {
+      "text": "Focus on human-centred design and AI",
+      "tag": "p",
+      "element": "Bloodline Apps tagline",
+      "field": "CT4.tagline"
+    },
+    "7.digitl-sky-discipline-line": {
+      "text": "Content",
+      "tag": "span",
+      "element": "Digitl Sky discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.digitl-sky-countries": {
+      "text": "South Africa",
+      "tag": "span",
+      "element": "Digitl Sky countries",
+      "field": "CT4.countries"
+    },
+    "7.digitl-sky-tagline": {
+      "text": "Data and insights turned into high-performing storytelling",
+      "tag": "p",
+      "element": "Digitl Sky tagline",
+      "field": "CT4.tagline"
+    },
+    "7.vandenbusken-discipline-line": {
+      "text": "Strategy & Brand",
+      "tag": "span",
+      "element": "vandenbusken discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.vandenbusken-countries": {
+      "text": "Netherlands",
+      "tag": "span",
+      "element": "vandenbusken countries",
+      "field": "CT4.countries"
+    },
+    "7.vandenbusken-tagline": {
+      "text": "Strategic growth focusing on pragmatic campaigns",
+      "tag": "p",
+      "element": "vandenbusken tagline",
+      "field": "CT4.tagline"
+    },
+    "7.rank-monitor-discipline-line": {
+      "text": "SEO & Data",
+      "tag": "span",
+      "element": "Rank Monitor discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "7.rank-monitor-countries": {
+      "text": "Netherlands, Spain, South Africa",
+      "tag": "span",
+      "element": "Rank Monitor countries",
+      "field": "CT4.countries"
+    },
+    "7.rank-monitor-tagline": {
+      "text": "Search data and competitive insight",
+      "tag": "p",
+      "element": "Rank Monitor tagline",
+      "field": "CT4.tagline"
+    },
+    "8.eyebrow": {
+      "text": "Case studies",
+      "tag": "p",
+      "element": "Eyebrow",
+      "field": "fixed"
+    },
+    "8.heading": {
+      "text": "Built for long-term partnerships",
+      "tag": "h2",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "8.client-logo-alt": {
+      "text": "{client name}",
+      "tag": "img alt",
+      "element": "Client logo alt",
+      "field": "CT6.client_name"
+    },
+    "8.case-card-client": {
+      "text": "{client name}",
+      "tag": "p",
+      "element": "Case card client",
+      "field": "CT2.client_name"
+    },
+    "8.case-card-title": {
+      "text": "{card title}",
+      "tag": "h3",
+      "element": "Case card title",
+      "field": "CT2.card_title"
+    },
+    "8.case-card-discipline": {
+      "text": "{primary discipline name}",
+      "tag": "p",
+      "element": "Case card discipline",
+      "field": "CT1.name"
+    },
+    "9.heading-styled-as-eyebrow": {
+      "text": "About Bloodline Group",
+      "tag": "h2",
+      "element": "Heading styled as eyebrow",
+      "field": "fixed"
+    },
+    "9.statement": {
+      "text": "Bloodline is built on a simple truth: we are connected by more than work.",
+      "tag": "p.stmt",
+      "element": "Statement",
+      "field": "fixed"
+    },
+    "9.column-1": {
+      "text": "We are a family of specialists, shaped by shared values and a mindset of trust, honesty and collective ambition. Our labels each bring their own expertise, team and culture, and we collaborate as one dedicated group.",
+      "tag": "p",
+      "element": "Column 1",
+      "field": "fixed"
+    },
+    "9.column-2": {
+      "text": "You get a full-service marketing agency with specialist depth and speed, and a relationship that stays personal and close.",
+      "tag": "p",
+      "element": "Column 2",
+      "field": "fixed"
+    }
+  },
+  "legal": {
+    "1.heading": {
+      "text": "Privacy policy",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.last-updated-label": {
+      "text": "Last updated: {date}",
+      "tag": "p",
+      "element": "Last updated label",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "This policy explains how Bloodline collects, uses and protects personal data, including the details you send through our contact form and the cookies we set after your consent.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "1.contact-heading": {
+      "text": "Questions about your privacy",
+      "tag": "h2",
+      "element": "Contact heading",
+      "field": "fixed"
+    },
+    "1.contact-line": {
+      "text": "For questions about this policy or your personal data, email us at info@bloodline.agency.",
+      "tag": "p",
+      "element": "Contact line",
+      "field": "fixed"
+    },
+    "1.contact-email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Contact email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    },
+    "2.heading": {
+      "text": "Terms of service",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "2.last-updated-label": {
+      "text": "Last updated: {date}",
+      "tag": "p",
+      "element": "Last updated label",
+      "field": "fixed"
+    },
+    "2.intro-option-a-website-terms": {
+      "text": "These terms apply to your use of the Bloodline website.",
+      "tag": "p",
+      "element": "Intro, option A, website terms",
+      "field": "fixed"
+    },
+    "2.intro-option-b-general-terms-and-conditions": {
+      "text": "These are the general terms and conditions that apply to services provided by Bloodline.",
+      "tag": "p",
+      "element": "Intro, option B, general terms and conditions",
+      "field": "fixed"
+    },
+    "2.contact-heading": {
+      "text": "Questions about these terms",
+      "tag": "h2",
+      "element": "Contact heading",
+      "field": "fixed"
+    },
+    "2.contact-line": {
+      "text": "For questions about these terms, email us at info@bloodline.agency.",
+      "tag": "p",
+      "element": "Contact line",
+      "field": "fixed"
+    },
+    "2.contact-email-link": {
+      "text": "info@bloodline.agency",
+      "tag": "a href=\"mailto:info@bloodline.agency\"",
+      "element": "Contact email link",
+      "field": "fixed",
+      "href": "mailto:info@bloodline.agency"
+    }
+  },
+  "services": {
+    "1.heading": {
+      "text": "Our services",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro-paragraph-1": {
+      "text": "Our digital marketing services are built around one goal: meaningful, sustainable growth.",
+      "tag": "p",
+      "element": "Intro paragraph 1",
+      "field": "fixed"
+    },
+    "1.intro-paragraph-2": {
+      "text": "To make that work, we operate as Bloodline, a group of specialist labels working together as one team. You get the agility and depth of specialists without the fragmentation of separate agencies, with clear ownership per discipline and one integrated plan across brand, creative, marketing, production and technology.",
+      "tag": "p",
+      "element": "Intro paragraph 2",
+      "field": "fixed"
+    },
+    "2.section-heading": {
+      "text": "Six disciplines, one plan",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "2.teaser-heading-linked-to-the-service-page": {
+      "text": "{service name}",
+      "tag": "h3",
+      "element": "Teaser heading, linked to the service page",
+      "field": "CT1.name"
+    },
+    "2.teaser-line": {
+      "text": "{subtitle line}",
+      "tag": "p",
+      "element": "Teaser line",
+      "field": "CT1.subtitle"
+    },
+    "2.teaser-list": {
+      "text": "{the first three key services}",
+      "tag": "li",
+      "element": "Teaser list",
+      "field": "CT1.key_services"
+    },
+    "3.section-heading": {
+      "text": "How the disciplines connect",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "3.paragraph-1": {
+      "text": "Most growth questions cross more than one discipline. A new position needs campaigns to carry it. Campaigns need content, and a website that converts. A growing roadmap needs development capacity that keeps pace.",
+      "tag": "p",
+      "element": "Paragraph 1",
+      "field": "fixed"
+    },
+    "3.paragraph-2": {
+      "text": "At Bloodline, the specialists for each part already work together every day. Our client success managers keep strategy and execution aligned across the labels, so the plan you agree on is the plan that gets delivered. You have one point of contact, with the right specialists behind it.",
+      "tag": "p",
+      "element": "Paragraph 2",
+      "field": "fixed"
+    },
+    "3.paragraph-3": {
+      "text": "Read how our marketing consultancy keeps an integrated plan on track.",
+      "tag": "p",
+      "element": "Paragraph 3",
+      "field": "fixed"
+    },
+    "3.link-in-paragraph-3-to-services-marketing-consultancy": {
+      "text": "our marketing consultancy",
+      "tag": "a",
+      "element": "Link in paragraph 3, to /services/marketing-consultancy/",
+      "field": "fixed",
+      "href": "/services/marketing-consultancy/"
+    },
+    "4.section-heading": {
+      "text": "Selected case studies",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "4.section-intro": {
+      "text": "Three examples of the disciplines working together for one client.",
+      "tag": "p",
+      "element": "Section intro",
+      "field": "fixed"
+    },
+    "6.key-services-heading": {
+      "text": "Key services",
+      "tag": "h2",
+      "element": "Key services heading",
+      "field": "fixed"
+    },
+    "6.ideal-for-heading-shown-only-when-the-list-has-items": {
+      "text": "Ideal for",
+      "tag": "h2",
+      "element": "Ideal for heading, shown only when the list has items",
+      "field": "fixed"
+    },
+    "6.process-heading": {
+      "text": "Our process",
+      "tag": "h2",
+      "element": "Process heading",
+      "field": "fixed"
+    },
+    "6.process-step-number": {
+      "text": "{two-digit step number}",
+      "tag": "span, aria-hidden",
+      "element": "Process step number",
+      "field": "fixed"
+    },
+    "6.who-delivers-it-heading": {
+      "text": "Who delivers it",
+      "tag": "h2",
+      "element": "Who delivers it heading",
+      "field": "fixed"
+    },
+    "6.who-delivers-it-intro": {
+      "text": "These labels lead the work, with the rest of the group on hand when your plan needs more.",
+      "tag": "p",
+      "element": "Who delivers it intro",
+      "field": "fixed"
+    },
+    "6.label-name": {
+      "text": "{label name}",
+      "tag": "h3",
+      "element": "Label name",
+      "field": "CT4.name"
+    },
+    "6.label-discipline-line": {
+      "text": "{discipline line}",
+      "tag": "p",
+      "element": "Label discipline line",
+      "field": "CT4.discipline_line"
+    },
+    "6.label-link-to-about-us-anchor-id": {
+      "text": "About {label name}",
+      "tag": "a",
+      "element": "Label link, to /about-us/#{anchor id}",
+      "field": "fixed",
+      "href": "/about-us/#{anchor"
+    },
+    "6.related-case-studies-heading-hidden-when-there-are-none": {
+      "text": "Related case studies",
+      "tag": "h2",
+      "element": "Related case studies heading, hidden when there are none",
+      "field": "fixed"
+    }
+  },
+  "team": {
+    "1.heading": {
+      "text": "Meet the team",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.intro": {
+      "text": "These are the people of the Bloodline team: the specialists behind our labels. Filter by label to see who you would work with.",
+      "tag": "p",
+      "element": "Intro",
+      "field": "fixed"
+    },
+    "2.filter-group-name": {
+      "text": "Filter the team by label",
+      "tag": "nav aria-label",
+      "element": "Filter group name",
+      "field": "fixed"
+    },
+    "2.first-chip-to-the-unfiltered-page": {
+      "text": "All",
+      "tag": "a",
+      "element": "First chip, to the unfiltered page",
+      "field": "fixed"
+    },
+    "2.label-chip-to-label-anchor-id": {
+      "text": "{label name}",
+      "tag": "a",
+      "element": "Label chip, to ?label={anchor id}",
+      "field": "CT4.name"
+    },
+    "2.result-line-visually-hidden-announced-after-filtering": {
+      "text": "Showing the {label name} team",
+      "tag": "p",
+      "element": "Result line, visually hidden, announced after filtering",
+      "field": "fixed"
+    },
+    "2.result-line-for-all-visually-hidden": {
+      "text": "Showing the whole team",
+      "tag": "p",
+      "element": "Result line for All, visually hidden",
+      "field": "fixed"
+    },
+    "3.group-heading": {
+      "text": "{label name}",
+      "tag": "h2",
+      "element": "Group heading",
+      "field": "CT4.name"
+    },
+    "3.group-link-to-about-us-anchor-id": {
+      "text": "About {label name}",
+      "tag": "a",
+      "element": "Group link, to /about-us/#{anchor id}",
+      "field": "fixed",
+      "href": "/about-us/#{anchor"
+    },
+    "3.photo-alt-default-pattern": {
+      "text": "{first name} {surname}, {role}",
+      "tag": "img alt",
+      "element": "Photo alt, default pattern",
+      "field": "CT5.photo_alt"
+    },
+    "3.name": {
+      "text": "{first name} {surname}",
+      "tag": "h3",
+      "element": "Name",
+      "field": "CT5.first_name, CT5.surname"
+    },
+    "3.role": {
+      "text": "{role}",
+      "tag": "p",
+      "element": "Role",
+      "field": "CT5.role"
+    },
+    "3.location-only-when-set": {
+      "text": "{city}",
+      "tag": "p",
+      "element": "Location, only when set",
+      "field": "CT7.display_name"
+    }
+  },
+  "thank-you": {
+    "1.heading": {
+      "text": "Your message is on its way",
+      "tag": "h1",
+      "element": "Heading",
+      "field": "fixed"
+    },
+    "1.confirmation": {
+      "text": "Thanks for reaching out. We have received your message.",
+      "tag": "p",
+      "element": "Confirmation",
+      "field": "fixed"
+    },
+    "2.section-heading": {
+      "text": "What happens next?",
+      "tag": "h2",
+      "element": "Section heading",
+      "field": "fixed"
+    },
+    "2.next-step": {
+      "text": "Our team will get back to you personally [CONFIRM: within one business day].",
+      "tag": "p",
+      "element": "Next step",
+      "field": "fixed",
+      "ifNotConfirmed": "Our team will get back to you personally."
+    },
+    "3.link-1-to": {
+      "text": "Return home",
+      "tag": "a.v2-btn",
+      "element": "Link 1, to /",
+      "field": "fixed",
+      "href": "/"
+    },
+    "3.link-2-to-case-studies": {
+      "text": "Read our case studies",
+      "tag": "a.v2-ghost",
+      "element": "Link 2, to /case-studies/",
+      "field": "fixed",
+      "href": "/case-studies/"
+    }
+  }
+}

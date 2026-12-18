@@ -52,12 +52,14 @@
 
 ## 5. The results
 
-- [CT2.body_results] Paragraph 1 (p): In the Netherlands, ForaVida's visibility grew by [CONFIRM: 89% within one year]. Its core keywords hold top positions: for the competitive term "sliding glass wall", ForaVida has held a stable [CONFIRM: top 2 position for five years]. Across all its focus terms, ForaVida is visible in the top 20 for [CONFIRM: 95% of them, most of them in the top 5].
+- [CT2.body_results] Paragraph 1 (p): In the Netherlands, ForaVida's visibility grew by [CONFIRM: 89% within one year]. Its core keywords hold top positions: for the competitive term "sliding glass wall", ForaVida has held a stable [CONFIRM: top 2 position for five years]. Across all its focus terms, ForaVida is [CONFIRM: visible in the top 20 for 95% of them, most of them in the top 5].
 - [CT2.body_results] Paragraph 1, if not confirmed (p): In the Netherlands, ForaVida's visibility has grown strongly. Its core keywords hold top positions, including the competitive term "sliding glass wall", and most of its focus terms rank near the top of the results.
 - [CT2.body_results] Paragraph 2 (p): In Germany, the brand is now on the rise too, with scalable SEA campaigns bringing growing ROAS and more reach. What started as a goal for national visibility has become an international ambition, with solid foundations to build on.
 - [CT2.body_results] Paragraph 3 (p): Together with ForaVida, Aspen Digital keeps looking for what can be improved and where new opportunities lie, so ForaVida stays visible, stands out and keeps a step ahead of the competition.
 
 > The source's "unquestionable presence within its industry" is removed (voice guide 2.8).
+> Results paragraph 1: "visible in the top 20" sits inside the third placeholder with the 95% figure, so confirming the
+> figure cannot publish an unconfirmed claim. Changed 2026-12-18 (Dutch round, E4); the words are unchanged.
 
 ## 6. Labels involved and more case studies
 

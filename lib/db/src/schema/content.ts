@@ -19,6 +19,8 @@ import { media, mediaRef } from "./media";
 // Rich text is a TipTap/ProseMirror JSON document, validated by the publish schema.
 export type RichText = { type: "doc"; content?: unknown[] };
 export type ProcessStep = { title: string; text: string };
+// Key services carry a title and a line of text in the copy (deviation from string[] flagged in worklog-b2.md).
+export type KeyService = { title: string; text: string };
 export type Metric = { value: string; label: string };
 
 export const locationRegion = pgEnum("location_region", ["europe", "africa"]);
@@ -98,6 +100,8 @@ export const locationLabels = pgTable(
     labelId: uuid("label_id")
       .notNull()
       .references(() => labels.id, { onDelete: "cascade" }),
+    // Orders a label's countries as the copy lists them.
+    sortOrder: sortOrder(),
   },
   (t) => [primaryKey({ columns: [t.locationId, t.labelId] })],
 );
@@ -143,7 +147,7 @@ export const serviceTranslations = pgTable(
     subtitle: text("subtitle").notNull(),
     intro: jsonb("intro").$type<RichText>().notNull(),
     summary: text("summary").notNull(),
-    keyServices: jsonb("key_services").$type<string[]>().notNull(),
+    keyServices: jsonb("key_services").$type<KeyService[]>().notNull(),
     idealFor: jsonb("ideal_for").$type<string[]>(),
     processSteps: jsonb("process_steps").$type<ProcessStep[]>().notNull(),
     formLabel: text("form_label").notNull(),
@@ -324,7 +328,8 @@ export const posts = pgTable(
   "posts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    coverMediaId: mediaRef("cover_media_id").notNull(),
+    // Optional: a post may wait for its cover image (copy blog-b1.md, blog-b3.md).
+    coverMediaId: mediaRef("cover_media_id"),
     authorTeamMemberId: uuid("author_team_member_id").references(() => teamMembers.id, { onDelete: "set null" }),
     labelId: uuid("label_id").references(() => labels.id, { onDelete: "restrict" }),
     relatedCaseStudyId: uuid("related_case_study_id").references(() => caseStudies.id, { onDelete: "set null" }),

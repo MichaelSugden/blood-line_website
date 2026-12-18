@@ -8,7 +8,7 @@
 - Title: `Websitemigratie zonder SEO-verlies: de checklist | Bloodline` (60 characters)
 - Meta description: `Overstappen naar een nieuwe website? Met deze checklist behoud je je posities in Google: URL-inventaris, 301-redirects, metadata en controles na livegang.` (154 characters)
 - Status: Dutch draft for approval, round 1, 2026-12-18; post plan is a proposal (register item 18, SEO-Q12)
-- Source: blog-b1.md md5 05f2d786ee426ac5b2ae5bd963546355
+- Source: blog-b1.md md5 151e6a0c7e3ad17956895f44a8bc1f8b
 
 > Conventions: see `global.md` (top). Language pair: this file and the English `blog-b1.md` (one hreflang pair). Owning
 > label (proposal): Aspen Digital or Rank Monitor. Links required by the keyword map: P04, P16, P21, here to their Dutch
@@ -18,14 +18,14 @@
 
 - [CT3.title] Title (h1): Websitemigratie zonder verlies van posities: een SEO-checklist
 - [CT3.excerpt] Excerpt (p): Een nieuwe website, een nieuw platform of een nieuw domein zet de zoekzichtbaarheid die je hebt opgebouwd op het spel. Deze checklist laat zien wat je voor, tijdens en na de livegang doet om die te behouden.
-- [CT3.cover_alt] Cover image alt (img alt): {cover image alt, written when the image is picked}
+- [CT3.cover_alt] Cover image alt (img alt): [CONFIRM: beschrijving van de omslagafbeelding, zodra een omslag is gekozen]
 - [CT4.name] Label (p): Aspen Digital
 - [CT1.name] Related service (a): Performance & digitale marketing
 - [CT2.client_name] Related case study (a): De case NIBC
 
-> Cover alt: the English line carries the text "no cover chosen yet; written when the image is picked" after `): `, where it
-> would ship as the alt. Here it is a `{...}` placeholder, so nothing readable ships by accident (open question N8). The
-> related links go to `/nl/diensten/performance-marketing/` and `/nl/cases/nibc/`.
+> Cover alt: a placeholder with no fallback line, as in the English file, so neither a cover nor an alt renders until a
+> cover is chosen; the alt is then written in Dutch to describe that image (open question N8). Changed 2026-12-18 (E1).
+> The related links go to `/nl/diensten/performance-marketing/` and `/nl/cases/nibc/`.
 
 ## 2. Body
 

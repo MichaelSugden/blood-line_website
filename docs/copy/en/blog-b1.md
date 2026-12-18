@@ -19,13 +19,14 @@
 
 - [CT3.title] Title (h1): Website migration without losing rankings: an SEO checklist
 - [CT3.excerpt] Excerpt (p): Moving to a new website, platform or domain puts the search visibility you have built at risk. This checklist covers what to do before, during and after launch to keep it.
-- [CT3.cover_alt] Cover image alt (img alt): no cover chosen yet; written when the image is picked
+- [CT3.cover_alt] Cover image alt (img alt): [CONFIRM: description of the cover image, once a cover is chosen]
 - [CT4.name] Label (p): Aspen Digital
 - [CT1.name] Related service (a): Performance & Digital Marketing
 - [CT2.client_name] Related case study (a): The NIBC case study
 
-> The cover image alt is written once the developer picks an image (the alt must describe it). Until then the post needs
-> no cover: CT3 does not require one.
+> Cover alt: a placeholder with no fallback line, so neither a cover nor an alt renders until a cover is chosen. The
+> alt is then written to describe that image; the bracketed text never ships. CT3 does not require a cover. Changed
+> 2026-12-18 (Dutch round, E1): the line used to carry this note as its text, which would have shipped as the alt.
 
 ## 2. Body
 

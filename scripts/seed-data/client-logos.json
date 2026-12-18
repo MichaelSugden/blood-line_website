@@ -1,0 +1,116 @@
+[
+  {
+    "name": "Weber",
+    "file": "Weber-2026-WIT-8-3-300x148-1.png",
+    "showOnHome": true,
+    "sortOrder": 0
+  },
+  {
+    "name": "Stanley",
+    "file": "Stanley-300x139-1.png",
+    "showOnHome": true,
+    "sortOrder": 1
+  },
+  {
+    "name": "Miele",
+    "file": "2026_07_Miele-300x139-1.png",
+    "showOnHome": false,
+    "sortOrder": 2
+  },
+  {
+    "name": "DeWalt",
+    "file": "2026_07_DeWalt.png",
+    "showOnHome": false,
+    "sortOrder": 3
+  },
+  {
+    "name": "Black and Decker",
+    "file": "BlackDecker-logo.png",
+    "showOnHome": true,
+    "sortOrder": 4
+  },
+  {
+    "name": "BiFi",
+    "file": "2026_07_Bifi.png",
+    "showOnHome": false,
+    "sortOrder": 5
+  },
+  {
+    "name": "Allianz",
+    "file": "Allianz.png",
+    "showOnHome": true,
+    "sortOrder": 6
+  },
+  {
+    "name": "West Pack Lifestyle",
+    "file": "West-Pack-Lifestyle-Logo-03-scaled.png",
+    "showOnHome": false,
+    "sortOrder": 7
+  },
+  {
+    "name": "SPAR",
+    "file": "2026_07_SPAR_retailer-Logo.wine_-scaled-e1784543535162.png",
+    "showOnHome": false,
+    "sortOrder": 8
+  },
+  {
+    "name": "Simply Sinks",
+    "file": "simply-sinks-logo-wht-gld.png",
+    "showOnHome": false,
+    "sortOrder": 9
+  },
+  {
+    "name": "Raubex Infra",
+    "file": "Raubex-Infra-Logo-White.png",
+    "showOnHome": false,
+    "sortOrder": 10
+  },
+  {
+    "name": "NFB PWM",
+    "file": "NFB-PWM-Single-Colour-Horizontal-Stack-Logo-transparent-RGB.png",
+    "showOnHome": false,
+    "sortOrder": 11
+  },
+  {
+    "name": "Morgan Group",
+    "file": "2026_07_Morgan-Group_Logo-Long.jpg",
+    "showOnHome": false,
+    "sortOrder": 12
+  },
+  {
+    "name": "Cerebos",
+    "file": "CEREBOS-LOGO-PNG-WHITE1-scaled.png",
+    "showOnHome": true,
+    "sortOrder": 13
+  },
+  {
+    "name": "Cape Tiles",
+    "file": "Cape-Tiles-White.png",
+    "showOnHome": false,
+    "sortOrder": 14
+  },
+  {
+    "name": "Ronnies Motors",
+    "file": "2026_07_284-2-Ronnies-Motors-logo-original-transparent-2-500x55-1.png",
+    "showOnHome": false,
+    "sortOrder": 15
+  },
+  {
+    "name": "BridgeFund",
+    "file": "2026_07_bridgefund-logo.png",
+    "showOnHome": false,
+    "sortOrder": 16
+  },
+  {
+    "name": "EK",
+    "file": "ek_hp_logo-e1770802019153.png",
+    "showOnHome": false,
+    "sortOrder": 17
+  },
+  {
+    "name": "ASICS",
+    "file": "asics-logo.png",
+    "showOnHome": true,
+    "sortOrder": 18
+  }
+]

@@ -118,7 +118,7 @@
 ## 7. Our specialised labels (id="labels")
 
 - [fixed] Eyebrow (p): De groep
-- [fixed] Heading (h2): Onze gespecialiseerde labels
+- [fixed] Heading (h2): Onze specialistische labels
 - [CT4.discipline_line] Card tag pattern (span): {two-digit position} / {discipline line}
 - [CT4.countries] Card badge (span): {countries, joined with commas}
 - [CT4.name] Card heading (h3): {label name}
@@ -174,3 +174,5 @@ Card values, in the V2 order:
 
 > The English section 11 lists every change to a V2 string and its reason; this Dutch file follows the same changes. Dutch
 > round only: the intro is two sentences (section 1 note), the values card 3 title is a noun phrase (section 6 note).
+> Fit, Dutch round: the labels heading says "specialistische" where "gespecialiseerde" ran one or two lines longer than
+> V2 at all 115 widths (`worklog.md` section 8).

@@ -20,12 +20,14 @@
 
 - [CT3.title] Title (h1): Nearshore or offshore development: how to choose
 - [CT3.excerpt] Excerpt (p): Adding external developers is often faster than hiring. This guide compares nearshore and offshore development on time zones, communication, cost and quality control.
-- [CT3.cover_alt] Cover image alt (img alt): no cover chosen yet; written when the image is picked
+- [CT3.cover_alt] Cover image alt (img alt): [CONFIRM: description of the cover image, once a cover is chosen]
 - [CT4.name] Label (p): Bloodline Apps
 - [CT1.name] Related service (a): Flexible Development & Offshore Delivery
 
-> The cover image alt is written once the developer picks an image. The meta description says "set-up" where the SEO draft
-> used a word on the house word list (voice guide 2.8).
+> Cover alt: a placeholder with no fallback line, so neither a cover nor an alt renders until a cover is chosen. The
+> alt is then written to describe that image; the bracketed text never ships. CT3 does not require a cover. Changed
+> 2026-12-18 (Dutch round, E1): the line used to carry this note as its text, which would have shipped as the alt.
+> The meta description says "set-up" where the SEO draft used a word on the house word list (voice guide 2.8).
 
 ## 2. Body
 

@@ -15,7 +15,11 @@
     "db:generate": "node \"$npm_execpath\" --filter @workspace/db run generate",
     "db:migrate": "node \"$npm_execpath\" --filter @workspace/db run migrate",
     "db:check": "node \"$npm_execpath\" --filter @workspace/db run check:tables",
-    "seed": "node \"$npm_execpath\" --filter @workspace/scripts run seed"
+    "seed": "node \"$npm_execpath\" --filter @workspace/scripts run seed",
+    "check:copy": "node \"$npm_execpath\" --filter @workspace/content run check:copy",
+    "copy:catalog": "node \"$npm_execpath\" --filter @workspace/content run catalog",
+    "test": "node \"$npm_execpath\" --filter @workspace/content run test",
+    "check:content": "node \"$npm_execpath\" --filter @workspace/content run check:content"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",

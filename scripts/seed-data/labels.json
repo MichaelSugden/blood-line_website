@@ -1,0 +1,50 @@
+[
+  {
+    "key": "aspen-digital",
+    "sortOrder": 0,
+    "websiteUrl": "https://www.aspendigital.nl/",
+    "logoFile": "2026_01_aspen-logo-w.png",
+    "countries": [
+      "NL"
+    ]
+  },
+  {
+    "key": "bloodline-apps",
+    "sortOrder": 1,
+    "websiteUrl": "https://bloodlineapps.com/nl/",
+    "logoFile": "2026_01_Logo2-Medium-e1770041103425.png",
+    "countries": [
+      "ZA",
+      "NL"
+    ]
+  },
+  {
+    "key": "digitl-sky",
+    "sortOrder": 2,
+    "websiteUrl": "https://digitlsky.com/",
+    "logoFile": "2026_01_DS-LOGO-1-scaled-e1748337784464.png",
+    "countries": [
+      "ZA"
+    ]
+  },
+  {
+    "key": "vandenbusken",
+    "sortOrder": 3,
+    "websiteUrl": "https://vandenbusken.nl/",
+    "logoFile": "2026_01_Logo_VDB_white.png",
+    "countries": [
+      "NL"
+    ]
+  },
+  {
+    "key": "rank-monitor",
+    "sortOrder": 4,
+    "websiteUrl": "https://rankmonitor.com/",
+    "logoFile": "2026_01_rank_monitor-logo_2024-light_horizontaal.png",
+    "countries": [
+      "NL",
+      "ES",
+      "ZA"
+    ]
+  }
+]

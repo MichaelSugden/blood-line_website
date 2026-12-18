@@ -8,7 +8,7 @@
 - Title: `Case ForaVida: SEO en SEA gecombineerd | Bloodline` (50 characters)
 - Meta description: `Hoe een gecombineerde SEO- en SEA-strategie ForaVida hielp, leverancier van overkappingen en glazen schuifwanden. Lees de aanpak in deze case.` (142 characters)
 - Status: Dutch draft for approval, round 1, 2026-12-18
-- Source: case-foravida.md md5 ab96197dd87d9af28c81896f1ddfa294
+- Source: case-foravida.md md5 c64ae178b9aca23a831fad4f260e8310
 
 > Conventions: see `global.md` (top). ForaVida is a Dutch client, so its search term is given in Dutch: "glazen schuifwand"
 > stands where the English quotes "sliding glass wall". The exact term Aspen Digital tracks (singular or plural) is open

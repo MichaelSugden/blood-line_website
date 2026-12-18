@@ -1,0 +1,121 @@
+[
+  {
+    "legacyWpId": 1874,
+    "slug": "viatu-ux-researcher-and-designer",
+    "page": "case-viatu",
+    "publishedAt": "2026-04-29T12:28:15.000Z",
+    "sortOrder": 0,
+    "cardFile": "2026_04_viatu1.avif",
+    "sectionImages": null,
+    "services": [
+      "brand-strategy",
+      "technology-data-conversion"
+    ],
+    "primaryService": "technology-data-conversion",
+    "labels": [],
+    "showOnHome": true
+  },
+  {
+    "legacyWpId": 1867,
+    "slug": "admyt-product-design-management-consultant",
+    "page": "case-admyt",
+    "publishedAt": "2026-04-29T12:11:57.000Z",
+    "sortOrder": 1,
+    "cardFile": "2026_04_admyt-hero_img.jpeg",
+    "sectionImages": null,
+    "services": [
+      "content-production"
+    ],
+    "primaryService": "content-production",
+    "labels": [],
+    "showOnHome": true
+  },
+  {
+    "legacyWpId": 1861,
+    "slug": "woonenzo-achieving-remarkable-roi-with-strategic-campaign-optimization",
+    "page": "case-woonenzo",
+    "publishedAt": "2026-04-22T07:09:43.000Z",
+    "sortOrder": 2,
+    "cardFile": "2026_04_Woonenzo.jpeg",
+    "sectionImages": null,
+    "services": [
+      "brand-strategy",
+      "performance-marketing"
+    ],
+    "primaryService": "performance-marketing",
+    "labels": [],
+    "showOnHome": true
+  },
+  {
+    "legacyWpId": 1857,
+    "slug": "foravida",
+    "page": "case-foravida",
+    "publishedAt": "2026-04-15T12:51:09.000Z",
+    "sortOrder": 3,
+    "cardFile": "2026_04_foravida-schuifwand.webp",
+    "sectionImages": null,
+    "services": [
+      "brand-strategy",
+      "performance-marketing"
+    ],
+    "primaryService": "performance-marketing",
+    "labels": [
+      "aspen-digital"
+    ],
+    "showOnHome": true
+  },
+  {
+    "legacyWpId": 1853,
+    "slug": "nibccontinuing-to-perform-well-organically-after-a-website-migration-is-not-easy",
+    "page": "case-nibc",
+    "publishedAt": "2026-04-15T12:35:37.000Z",
+    "sortOrder": 4,
+    "cardFile": "2026_04_aspen-case-hero-nibc.jpg",
+    "sectionImages": {
+      "strategy": "2026_04_aspen-case-non-branded-traffic-alle.jpeg",
+      "results": "2026_04_aspen-case-graph2.png"
+    },
+    "services": [
+      "performance-marketing"
+    ],
+    "primaryService": "performance-marketing",
+    "labels": [
+      "aspen-digital"
+    ],
+    "showOnHome": true
+  },
+  {
+    "legacyWpId": 1829,
+    "slug": "jack-links-case-study",
+    "page": "case-jack-links",
+    "publishedAt": "2026-03-05T14:20:52.000Z",
+    "sortOrder": 5,
+    "cardFile": "2026_03_1.-Image.jpg",
+    "sectionImages": null,
+    "services": [
+      "brand-strategy",
+      "performance-marketing",
+      "content-production"
+    ],
+    "primaryService": "content-production",
+    "labels": [],
+    "showOnHome": true
+  },
+  {
+    "legacyWpId": 1825,
+    "slug": "indeed-case-study",
+    "page": "case-indeed",
+    "publishedAt": "2026-03-05T12:45:42.000Z",
+    "sortOrder": 6,
+    "cardFile": "2026_03_2.-Company-overview-about-the-client.webp",
+    "sectionImages": null,
+    "services": [
+      "brand-strategy",
+      "performance-marketing",
+      "content-production"
+    ],
+    "primaryService": "brand-strategy",
+    "labels": [],
+    "showOnHome": false
+  }
+]

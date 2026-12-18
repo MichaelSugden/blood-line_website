@@ -50,14 +50,31 @@ In `.env`: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres`
 | `corepack pnpm db:generate --name <name>` | New SQL migration in `lib/db/migrations/` from the Drizzle schema |
 | `corepack pnpm db:migrate` | Applies pending migrations to `DATABASE_URL` |
 | `corepack pnpm db:check` | Lists the tables and checks them against the data model (32) and that `users` is empty |
-| `corepack pnpm seed` | Content seed (added in batch B2; until then it exits 1) |
+| `corepack pnpm seed` | Content seed: migrations, then every content table from `scripts/seed-data/` and `docs/copy/en/`, media into `.data/media/` (first run about 40 s, later runs under 1 s) |
+| `corepack pnpm seed -- --expect-no-changes` | Same, and exits 1 if any row changed (idempotency check) |
+| `corepack pnpm check:copy` | Parses the English copy (797 shipping lines) and checks every line is used and the fixed copy catalog is current |
+| `corepack pnpm copy:catalog` | Rewrites `lib/content/src/generated/fixed-copy.en.json` after a copy change |
+| `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes (needs a seeded database) |
+| `corepack pnpm test` | Unit tests for the copy parser and the rich text renderer |
 
 Checks with planted failures:
 
 ```sh
 bash scripts/smoke-http.sh http://localhost:3000   # 8 HTTP cases against a running server
 bash lib/db/proofs/check-tables.sh                 # table check on a throwaway database (port 5434), 4 cases
+bash lib/content/proofs/check-copy.sh              # copy parser and mapping, 10 cases
+bash lib/content/proofs/check-tests.sh             # unit tests and two sabotaged renderer copies, 3 cases
+bash scripts/proofs/check-extract.sh               # redirect table count and seed-data freshness, 5 cases
+bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept, reads (port 5436), 13 cases
 ```
+
+`scripts/proofs/check-extract.sh` needs the intake folder next to `03-build/` (it regenerates `scripts/seed-data/`); the
+seed itself never reads the intake, so it runs on Replit.
+
+Seeded content (English only; Dutch rows follow the Dutch copy round): 5 labels, 7 offices, 6 services, 7 case
+studies, 2 posts, 11 fixed page SEO rows, 64 redirects, 35 media files. Team members (43, first names only) and client
+logos (19) are seeded as drafts: they show on the site only once consent or logo permission is recorded. Placeholders
+from the copy (`[CONFIRM: value]`) render highlighted until launch; `launchIssues()` in `lib/content` lists them.
 
 Schema changes always go through `db:generate` and a committed migration; never `drizzle-kit push` against production.
 
@@ -69,7 +86,10 @@ Schema changes always go through `db:generate` and a committed migration; never 
 | `artifacts/api-server/` | JSON API router (`/api/healthz` so far) |
 | `lib/db/` | Drizzle schema, migrations, pool, migrate runner |
 | `lib/i18n/` | Locales (`en` at the root, `nl` under `/nl/`), route helpers, UI string catalogs |
-| `scripts/` | Seed and check scripts |
+| `lib/content/` | Copy parser, rich text renderer, read functions per template, launch issues |
+| `lib/storage/` | Media storage (local folder `.data/media/` in development; Replit App Storage follows in B6) |
+| `lib/images/` | Image variants with sharp (AVIF, WebP and the original format, 320 to 1920 px) |
+| `scripts/` | Seed, intake extract and check scripts; `scripts/seed-data/` holds the committed seed facts |
 
 ## Test accounts
 

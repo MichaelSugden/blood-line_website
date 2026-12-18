@@ -1,0 +1,459 @@
+{
+  "source": "01-deliverables/seo/technical-seo-requirements.md section 2.4",
+  "counted": {
+    "rows": 78,
+    "keep": 14,
+    "moved": 64,
+    "gone": 0
+  },
+  "rows": [
+    {
+      "n": 7,
+      "group": "A",
+      "from": "/book-a-meeting/",
+      "to": "/contact/",
+      "status": 301
+    },
+    {
+      "n": 9,
+      "group": "A",
+      "from": "/why-us/",
+      "to": "/about-us/",
+      "status": 301
+    },
+    {
+      "n": 17,
+      "group": "A",
+      "from": "/agency/aspen-digital/",
+      "to": "/about-us/#aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 18,
+      "group": "A",
+      "from": "/agency/bloodline-apps/",
+      "to": "/about-us/#bloodline-apps",
+      "status": 301
+    },
+    {
+      "n": 19,
+      "group": "A",
+      "from": "/agency/digitl-sky/",
+      "to": "/about-us/#digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 20,
+      "group": "A",
+      "from": "/agency/rank-monitor/",
+      "to": "/about-us/#rank-monitor",
+      "status": 301
+    },
+    {
+      "n": 21,
+      "group": "A",
+      "from": "/agency/vandenbusken/",
+      "to": "/about-us/#vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 22,
+      "group": "A",
+      "from": "/company/aspen-digital/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 23,
+      "group": "A",
+      "from": "/company/digitl-sky/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 24,
+      "group": "A",
+      "from": "/company/vandenbusken/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 25,
+      "group": "B",
+      "from": "/team-member/rosa/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 26,
+      "group": "B",
+      "from": "/team-member/tayla/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 27,
+      "group": "B",
+      "from": "/team-member/michael/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 28,
+      "group": "B",
+      "from": "/team-member/tiaan/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 29,
+      "group": "B",
+      "from": "/team-member/cara/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 30,
+      "group": "B",
+      "from": "/team-member/jolene/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 31,
+      "group": "B",
+      "from": "/team-member/cindy/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 32,
+      "group": "B",
+      "from": "/team-member/chloe/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 33,
+      "group": "B",
+      "from": "/team-member/jean-claude/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 34,
+      "group": "B",
+      "from": "/team-member/keagan/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 35,
+      "group": "B",
+      "from": "/team-member/andrew/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 36,
+      "group": "B",
+      "from": "/team-member/leecha/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 37,
+      "group": "B",
+      "from": "/team-member/kayleigh/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 38,
+      "group": "B",
+      "from": "/team-member/brian/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 39,
+      "group": "B",
+      "from": "/team-member/ezekiel/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 40,
+      "group": "B",
+      "from": "/team-member/zenande/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 41,
+      "group": "B",
+      "from": "/team-member/nakita/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 42,
+      "group": "B",
+      "from": "/team-member/chandre/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 43,
+      "group": "B",
+      "from": "/team-member/michaela/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 44,
+      "group": "B",
+      "from": "/team-member/dylan/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 45,
+      "group": "B",
+      "from": "/team-member/vaughan/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 46,
+      "group": "B",
+      "from": "/team-member/courtney/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 47,
+      "group": "B",
+      "from": "/team-member/sisipho/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 48,
+      "group": "B",
+      "from": "/team-member/alexi/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 49,
+      "group": "B",
+      "from": "/team-member/sanne/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 50,
+      "group": "B",
+      "from": "/team-member/roger/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 51,
+      "group": "B",
+      "from": "/team-member/rick-de-bie/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 52,
+      "group": "B",
+      "from": "/team-member/kaj/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 53,
+      "group": "B",
+      "from": "/team-member/justen/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 54,
+      "group": "B",
+      "from": "/team-member/jory/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 55,
+      "group": "B",
+      "from": "/team-member/johannes/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 56,
+      "group": "B",
+      "from": "/team-member/jeroen/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 57,
+      "group": "B",
+      "from": "/team-member/bart-hilferink/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 58,
+      "group": "B",
+      "from": "/team-member/bart-rinsma/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 59,
+      "group": "B",
+      "from": "/team-member/rijk/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 60,
+      "group": "B",
+      "from": "/team-member/rick/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 61,
+      "group": "B",
+      "from": "/team-member/merel/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 62,
+      "group": "B",
+      "from": "/team-member/marjolein/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 63,
+      "group": "B",
+      "from": "/team-member/jan/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 64,
+      "group": "B",
+      "from": "/team-member/margret/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 65,
+      "group": "B",
+      "from": "/team-member/ilias/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 66,
+      "group": "B",
+      "from": "/team-member/lars/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 67,
+      "group": "B",
+      "from": "/team-member/arnout/",
+      "to": "/about-us/meet-the-team/?label=vandenbusken",
+      "status": 301
+    },
+    {
+      "n": 68,
+      "group": "C",
+      "from": "/company/aspen-digital/page/2/",
+      "to": "/about-us/meet-the-team/?label=aspen-digital",
+      "status": 301
+    },
+    {
+      "n": 69,
+      "group": "C",
+      "from": "/company/digitl-sky/page/2/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 70,
+      "group": "C",
+      "from": "/company/digitl-sky/page/3/",
+      "to": "/about-us/meet-the-team/?label=digitl-sky",
+      "status": 301
+    },
+    {
+      "n": 71,
+      "group": "D",
+      "from": "/category/uncategorised/",
+      "to": "/blog/",
+      "status": 301
+    },
+    {
+      "n": 72,
+      "group": "E",
+      "from": "/author/mike/",
+      "to": "/about-us/meet-the-team/",
+      "status": 301
+    },
+    {
+      "n": 73,
+      "group": "F",
+      "from": "/home/",
+      "to": "/",
+      "status": 301
+    },
+    {
+      "n": 74,
+      "group": "G",
+      "from": "/sitemap_index.xml",
+      "to": "/sitemap.xml",
+      "status": 301
+    },
+    {
+      "n": 75,
+      "group": "G",
+      "from": "/page-sitemap.xml",
+      "to": "/sitemap.xml",
+      "status": 301
+    },
+    {
+      "n": 76,
+      "group": "G",
+      "from": "/case-study-sitemap.xml",
+      "to": "/sitemap.xml",
+      "status": 301
+    },
+    {
+      "n": 77,
+      "group": "G",
+      "from": "/agency-sitemap.xml",
+      "to": "/sitemap.xml",
+      "status": 301
+    },
+    {
+      "n": 78,
+      "group": "G",
+      "from": "/company-sitemap.xml",
+      "to": "/sitemap.xml",
+      "status": 301
+    }
+  ]
+}
