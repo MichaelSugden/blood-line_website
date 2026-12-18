@@ -27,7 +27,8 @@
     "admin:create": "node \"$npm_execpath\" --filter @workspace/scripts run admin:create",
     "check:admin-api": "node \"$npm_execpath\" --filter @workspace/scripts run check:admin-api",
     "check:admin-ui": "node \"$npm_execpath\" --filter @workspace/scripts run check:admin-ui",
-    "check:launch": "node \"$npm_execpath\" --filter @workspace/scripts run check:launch"
+    "check:launch": "node \"$npm_execpath\" --filter @workspace/scripts run check:launch",
+    "check:public-ui": "node \"$npm_execpath\" --filter @workspace/scripts run check:public-ui"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",

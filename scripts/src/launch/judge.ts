@@ -33,6 +33,8 @@ export type Item = {
   cleared?: boolean;
   showOnHome?: boolean;
   authorId?: string | null;
+  // Case study: result figures in published languages that the site hides until the figures are confirmed.
+  hiddenFigures?: number;
 };
 export type FixedPageRow = { key: string; locale: Locale; fields: Record<string, unknown>; og: string | null; body: unknown };
 export type Settings = { fields: Record<string, unknown>; openingHours: Record<string, string>; contactRecipients: string[]; defaultOg: string | null };
@@ -51,7 +53,7 @@ export type LaunchData = {
   requiredLocales: Record<string, readonly Locale[]>;
   requiredFields: Partial<Record<ItemType, RequiredFields>>;
 };
-export type LaunchEnv = Partial<Record<"APP_SECRET" | "SITE_URL" | "RESEND_API_KEY" | "MAIL_FROM" | "CONTACT_TO" | "SITE_INDEXABLE", string>>;
+export type LaunchEnv = Partial<Record<"APP_SECRET" | "SITE_URL" | "RESEND_API_KEY" | "MAIL_FROM" | "CONTACT_TO" | "SITE_INDEXABLE" | "GTM_ID", string>>;
 
 export type Issue = { rule: Rule; where: string; detail: string };
 export const RULES = [
@@ -68,10 +70,13 @@ export const RULES = [
   "site-url",
   "share-image",
   "draft-reference",
+  "figures-hidden",
+  "analytics",
   "indexable",
   "robots",
   "sitemaps",
   "x-robots",
+  "hsts",
   "reachable",
 ] as const;
 export type Rule = (typeof RULES)[number];
@@ -90,10 +95,13 @@ export const RULE_TITLES: Record<Rule, string> = {
   "site-url": "SITE_URL not https",
   "share-image": "Default share image missing",
   "draft-reference": "Draft or hidden team members or logos referenced by published pages",
+  "figures-hidden": "Case study result figures hidden until confirmed (figures_confirmed_at not set)",
+  analytics: "Google Tag Manager not configured (GTM_ID), so form submissions are not measured",
   indexable: "Site not indexable (production)",
   robots: "robots.txt blocks crawling or lacks the sitemap (production)",
   sitemaps: "Sitemaps do not answer (production)",
   "x-robots": "noindex on a public page (production)",
+  hsts: "Strict-Transport-Security not sent (production, HSTS=on)",
   reachable: "Site does not answer at the checked URL",
 };
 
@@ -169,6 +177,7 @@ export function judgeData(d: LaunchData, env: LaunchEnv): Issue[] {
   for (const item of d.items) {
     const where = `${TYPE_LABEL[item.type]} ${item.name}`;
     if (item.status === "published") {
+      if (item.hiddenFigures) add("figures-hidden", where, `${item.hiddenFigures} result figure${item.hiddenFigures > 1 ? "s" : ""} hidden on the page until the figures are confirmed (set figures_confirmed_at in the admin)`);
       confirmIn(where, item.fields);
       for (const t of item.translations) if (t.published) confirmIn(`${where} (${t.locale})`, t.fields);
       const required = d.requiredLocales[item.type] ?? [];
@@ -282,6 +291,9 @@ export function judgeData(d: LaunchData, env: LaunchEnv): Issue[] {
   const secret = env.APP_SECRET?.trim() ?? "";
   if (!secret) add("secret", "environment", "APP_SECRET is not set");
   else if (secret.length < 32) add("secret", "environment", `APP_SECRET has ${secret.length} characters, at least 32 needed`);
+  const gtm = env.GTM_ID?.trim() ?? "";
+  if (!gtm) add("analytics", "environment", "GTM_ID is not set: no tag manager loads and generate_lead is never sent");
+  else if (!/^GTM-[A-Z0-9]{4,12}$/.test(gtm)) add("analytics", "environment", `GTM_ID ${gtm} is not a container id (GTM-XXXXXXX): the site loads no tag code`);
   const site = env.SITE_URL?.trim() ?? "";
   let siteUrl: URL | undefined;
   try {
@@ -316,6 +328,9 @@ export async function judgeUrl(probe: Probe, base: string, production: boolean, 
   if ((env.SITE_URL ?? "").replace(/\/$/, "") !== origin) add("site-url", "environment", `SITE_URL ${env.SITE_URL ?? "(unset)"} differs from the checked origin ${origin}`);
   const home = await probe("/");
   if (noindexMeta(home.body) || /noindex/i.test(home.headers["x-robots-tag"] ?? "")) add("indexable", "/", "the home page says noindex");
+  // The server must have GTM enabled too: consent defaults are in every page's head when it does.
+  if (!/gtag\('consent','default'/.test(home.body)) add("analytics", "/", "the home page carries no consent defaults: GTM is not enabled on the server (GTM_ID)");
+  if (!/max-age=\d+/i.test(home.headers["strict-transport-security"] ?? "")) add("hsts", "/", "no Strict-Transport-Security header: set HSTS=on once the domain answers over https");
 
   const robots = await probe("/robots.txt");
   if (robots.status !== 200) add("robots", "/robots.txt", `answers ${robots.status}`);

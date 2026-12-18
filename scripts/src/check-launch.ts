@@ -10,7 +10,7 @@ const url = args.find((a) => /^https?:\/\//.test(a));
 const production = args.includes("--production");
 
 function envOf(e: NodeJS.ProcessEnv): LaunchEnv {
-  const keys = ["APP_SECRET", "SITE_URL", "RESEND_API_KEY", "MAIL_FROM", "CONTACT_TO", "SITE_INDEXABLE"] as const;
+  const keys = ["APP_SECRET", "SITE_URL", "RESEND_API_KEY", "MAIL_FROM", "CONTACT_TO", "SITE_INDEXABLE", "GTM_ID"] as const;
   return Object.fromEntries(keys.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
 }
 
@@ -58,7 +58,7 @@ async function main(): Promise<number> {
   const issues: Issue[] = judgeData(await loadLaunchData(getPool()), env);
   if (url) issues.push(...(await judgeUrl(prober(url), url, production, env)));
 
-  const active = RULES.filter((r) => production || !["indexable", "robots", "sitemaps", "x-robots"].includes(r)).filter((r) => url || r !== "reachable");
+  const active = RULES.filter((r) => production || !["indexable", "robots", "sitemaps", "x-robots", "hsts"].includes(r)).filter((r) => url || r !== "reachable");
   for (const rule of active) {
     const list = issues.filter((i) => i.rule === rule);
     if (!list.length) continue;

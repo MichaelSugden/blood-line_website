@@ -1071,6 +1071,25 @@ async function run(base: string, logFile: string): Promise<Case[]> {
       }
       const gone = await call(base, "GET", from);
       add("a deleted redirect stops at once", judgeStatus("after delete", gone, 404));
+
+      // Off-site targets (QA-M1): scheme-relative, backslash and plain http are refused on create and import, and the
+      // test tool answers 404 for them; floor: an absolute https target (data-model.md 4.16) is still accepted.
+      const bad = ["//evil.example/", "/\\evil.example", "/%2F%2Fevil.example", "http://evil.example/", " //evil.example/"];
+      const fails: string[] = [];
+      for (const [i, to] of bad.entries()) {
+        const r = await call(base, "POST", "/api/admin/redirects", { cookie: admin, json: { fromPath: `/check-${run}-off${i}/`, toPath: to, statusCode: 301, note: null } });
+        fails.push(...judgeRefused(`create to ${JSON.stringify(to)}`, r, 422, "toPath"));
+      }
+      const imp = await call(base, "POST", "/api/admin/redirects/import", { cookie: admin, json: { csv: bad.map((t, i) => `/check-${run}-imp${i}/,${t},301`).join("\n") } });
+      if (imp.status !== 200 || imp.json?.rejected?.length !== bad.length) fails.push(`import dry run: ${imp.status} ${imp.text.slice(0, 160)}`);
+      for (const path of ["//evil.example/", "/\\evil.example"]) {
+        const t = await call(base, "POST", "/api/admin/redirects/test", { cookie: editor, json: { path } });
+        if (t.json?.status !== 404 || t.json?.location !== null || t.json?.rule !== "unsafe") fails.push(`test tool on ${JSON.stringify(path)}: ${t.text.slice(0, 120)}`);
+      }
+      const ok = await write(ctx, "POST", "/api/admin/redirects", { cookie: admin, json: { fromPath: `/check-${run}-https/`, toPath: "https://example.com/page", statusCode: 301, note: null } });
+      fails.push(...judgeStatus("https target", ok, 201));
+      if (ok.json?.id) await write(ctx, "DELETE", `/api/admin/redirects/${ok.json.id}`, { cookie: admin, json: {} });
+      add("redirects: off-site targets refused on create, import and the test tool; an https target still accepted", fails);
     }
 
     // ---------- submissions ----------
@@ -1283,7 +1302,7 @@ async function main(): Promise<number> {
   }
   if (args.includes("--self-test")) return selfTest(base);
   const cases = await run(base, logFile!);
-  const DECLARED = 48;
+  const DECLARED = 49;
   const failed = cases.filter((c) => c.fail.length).length;
   if (cases.length !== DECLARED) {
     console.log(`RESULT FAIL | ${cases.length} cases ran, declared ${DECLARED}`);

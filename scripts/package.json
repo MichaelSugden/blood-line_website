@@ -16,7 +16,8 @@
     "admin:create": "tsx src/admin-create.ts",
     "check:admin-api": "tsx src/check-admin-api.ts",
     "check:admin-ui": "tsx src/check-admin-ui.ts",
-    "check:launch": "tsx src/check-launch.ts"
+    "check:launch": "tsx src/check-launch.ts",
+    "check:public-ui": "tsx src/check-public-ui.ts"
   },
   "dependencies": {
     "@workspace/api-server": "workspace:*",

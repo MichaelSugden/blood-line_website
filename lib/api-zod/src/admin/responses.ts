@@ -97,7 +97,7 @@ export type RedirectItem = {
   lastHitAt: string | null;
   createdAt: string;
 };
-export type RedirectTestAnswer = { status: number | null; location: string | null; rule: "table" | "code" | "upload" | "canonical" | "none" };
+export type RedirectTestAnswer = { status: number | null; location: string | null; rule: "table" | "code" | "upload" | "canonical" | "unsafe" | "none" };
 export type RedirectImportAnswer = { applied: boolean; created: string[]; updated: string[]; rejected: { line: number; fromPath: string; fields: Record<string, string> }[] };
 
 export type SubmissionStatus = "new" | "read" | "archived";

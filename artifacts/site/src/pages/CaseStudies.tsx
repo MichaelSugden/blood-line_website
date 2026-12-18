@@ -50,7 +50,7 @@ export function CaseStudyIndex({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[
               </a>
             </p>
           ) : (
-            <ul className="v2-cases" style={{ marginTop: 0 }}>
+            <ul className="v2-cases u-mt-0">
               {d.caseStudies.map((cs) => (
                 <li key={cs.id}>
                   <CaseCardItem cs={cs} level="h2" tags={{ label: c["3.discipline-tags-name-visually-hidden"] }} />

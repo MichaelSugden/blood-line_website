@@ -2,7 +2,7 @@
 import { type Fetched, type Issue, type Item, judgeData, judgeUrl, type LaunchData, type LaunchEnv, noteLikeAlt, RULES, type Rule } from "./judge";
 import { REQUIRED_FIELDS } from "./required";
 
-const DECLARED = 75;
+const DECLARED = 85;
 const DOC = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const tr = (locale: "en" | "nl", fields: Record<string, unknown>, media: string[] = []) => ({ locale, published: true, fields, media });
 const both = (f: (l: string) => Record<string, unknown>, media: (l: string) => string[] = () => []) => [tr("en", f("en"), media("en")), tr("nl", f("nl"), media("nl"))];
@@ -73,9 +73,14 @@ const cleanEnv = (): LaunchEnv => ({
   MAIL_FROM: "no-reply@example.test",
   CONTACT_TO: "office@example.test",
   SITE_INDEXABLE: "true",
+  GTM_ID: "GTM-TEST000",
 });
 
-const page = (title: string): Fetched => ({ status: 200, headers: { "content-type": "text/html" }, body: `<html><head><meta name="robots" content="index, follow"><title>${title}</title></head></html>` });
+const page = (title: string): Fetched => ({
+  status: 200,
+  headers: { "content-type": "text/html", "strict-transport-security": "max-age=31536000" },
+  body: `<html><head><meta name="robots" content="index, follow"><title>${title}</title><script>gtag('consent','default',{})</script></head></html>`,
+});
 function cleanHttp(): Record<string, Fetched> {
   const xml = (body: string): Fetched => ({ status: 200, headers: { "content-type": "application/xml" }, body });
   return {
@@ -161,18 +166,28 @@ const DATA_CASES: DataCase[] = [
   { name: "logo marked for home without permission", plant: (d) => void (item(d, "g1").cleared = false), expect: { "draft-reference": 1 } },
   { name: "draft logo marked for home", plant: (d) => void (item(d, "g1").status = "draft"), expect: { "draft-reference": 1 } },
   { name: "team member published without consent", plant: (d) => void (item(d, "t1").cleared = false), expect: { "draft-reference": 3 } },
+  { name: "published case study with hidden result figures", plant: (d) => void (item(d, "c1").hiddenFigures = 4), expect: { "figures-hidden": 1 } },
+  { name: "must pass: draft case study with hidden result figures", plant: (d) => { const c = item(d, "c1"); c.status = "draft"; c.hiddenFigures = 4; }, expect: {} },
+  { name: "must pass: case study with figures confirmed (none hidden)", plant: (d) => void (item(d, "c1").hiddenFigures = 0), expect: {} },
+  { name: "GTM_ID unset", plant: (_d, e) => void delete e.GTM_ID, expect: { analytics: 1 } },
+  { name: "GTM_ID blank", plant: (_d, e) => void (e.GTM_ID = "  "), expect: { analytics: 1 } },
+  { name: "GTM_ID malformed", plant: (_d, e) => void (e.GTM_ID = "UA-12345-1"), expect: { analytics: 1 } },
 ];
 
 const URL_CASES: UrlCase[] = [
   { name: "clean production surfaces pass", plant: () => {}, production: true, expect: {} },
   { name: "SITE_INDEXABLE false", plant: (_h, e) => void (e.SITE_INDEXABLE = "false"), production: true, expect: { indexable: 1 } },
-  { name: "home page meta noindex", plant: (h) => void (h["/"] = { ...h["/"]!, body: '<meta name="robots" content="noindex, nofollow">' }), production: true, expect: { indexable: 1, "x-robots": 1 } },
+  { name: "home page meta noindex", plant: (h) => void (h["/"] = { ...h["/"]!, body: h["/"]!.body.replace('content="index, follow"', 'content="noindex, nofollow"') }), production: true, expect: { indexable: 1, "x-robots": 1 } },
   { name: "robots.txt disallows everything", plant: (h) => void (h["/robots.txt"]!.body = "User-agent: *\nDisallow: /\nSitemap: https://example.test/sitemap.xml\n"), production: true, expect: { robots: 1 } },
   { name: "robots.txt without a sitemap line", plant: (h) => void (h["/robots.txt"]!.body = "User-agent: *\nDisallow: /admin/\n"), production: true, expect: { robots: 1 } },
   { name: "sitemap index 404", plant: (h) => void (h["/sitemap.xml"] = { status: 404, headers: {}, body: "" }), production: true, expect: { sitemaps: 1 } },
   { name: "Dutch sitemap 500", plant: (h) => void (h["/sitemap-nl.xml"] = { status: 500, headers: {}, body: "" }), production: true, expect: { sitemaps: 1 } },
   { name: "X-Robots-Tag noindex on a public page", plant: (h) => void (h["/about/"]!.headers["x-robots-tag"] = "noindex, nofollow"), production: true, expect: { "x-robots": 1 } },
   { name: "SITE_URL differs from the checked origin", plant: (_h, e) => void (e.SITE_URL = "https://other.example.test"), production: true, expect: { "site-url": 1 } },
+  { name: "home page without consent defaults (GTM off on the server)", plant: (h) => void (h["/"]!.body = h["/"]!.body.replace(/<script>[^<]*<\/script>/, "")), production: true, expect: { analytics: 1 } },
+  { name: "home page without HSTS", plant: (h) => void delete h["/"]!.headers["strict-transport-security"], production: true, expect: { hsts: 1 } },
+  { name: "HSTS without max-age", plant: (h) => void (h["/"]!.headers["strict-transport-security"] = "includeSubDomains"), production: true, expect: { hsts: 1 } },
+  { name: "must pass: no HSTS and no consent defaults outside production mode", plant: (h) => { delete h["/"]!.headers["strict-transport-security"]; h["/"]!.body = "<html></html>"; }, production: false, expect: {} },
   { name: "home page down (non-production mode)", plant: (h) => void (h["/"] = { status: 500, headers: {}, body: "" }), production: false, expect: { reachable: 1 } },
 ];
 

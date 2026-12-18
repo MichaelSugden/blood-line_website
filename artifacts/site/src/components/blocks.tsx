@@ -30,7 +30,7 @@ export function Section({ id, labelledBy, children, className }: { id?: string; 
 
 export function H2({ id, c, accent }: { id: string; c: CopyView | undefined; accent?: number }) {
   return (
-    <h2 className="v2-h2" id={id} style={{ marginTop: 0 }}>
+    <h2 className="v2-h2 u-mt-0" id={id}>
       <Copy c={c} accent={accent} />
     </h2>
   );
@@ -85,7 +85,7 @@ export function CaseCardItem({ cs, level, tags }: CaseCardProps) {
           <p className="sr-only">
             <Copy c={tags.label} />
           </p>
-          <ul className="tags" style={{ margin: 0 }}>
+          <ul className="tags u-m-0">
             {cs.services.map((s) => (
               <li key={s.id}>
                 <a href={s.path}>

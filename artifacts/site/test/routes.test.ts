@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseConsent } from "../src/components/consent";
+import { CONSENT_VERSION, consentValue, parseConsent } from "../src/components/consent";
 import { blogPagePath, matchRoute } from "../src/routes";
 import { fromWire, toWire } from "../src/wire";
 
@@ -58,10 +58,31 @@ test("blog pages use the path form; page 1 and malformed numbers are not routes"
   assert.equal(blogPagePath("nl", 2), "/nl/blog/page/2/");
 });
 
-test("consent cookie: only a1 and a0 are read", () => {
-  assert.deepEqual(parseConsent("x=1; bl_consent=a1"), { analytics: true });
-  assert.deepEqual(parseConsent("bl_consent=a0"), { analytics: false });
-  for (const bad of [undefined, "", "bl_consent=a2", "bl_consent=a1x", "xbl_consent=a1"]) assert.equal(parseConsent(bad), null, String(bad));
+test("consent cookie: versioned choice with a time; old a0/a1 values and stale or future choices are no choice", () => {
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  const yes = consentValue({ analytics: true }, new Date(now));
+  const no = consentValue({ analytics: false }, new Date(now));
+  assert.deepEqual(JSON.parse(decodeURIComponent(yes)), { v: CONSENT_VERSION, analytics: true, marketing: false, at: "2026-12-18T12:00:00.000Z" });
+  assert.deepEqual(parseConsent(`x=1; bl_consent=${yes}`, now), { analytics: true });
+  assert.deepEqual(parseConsent(`bl_consent=${no}`, now), { analytics: false });
+  const enc = (o: unknown) => `bl_consent=${encodeURIComponent(JSON.stringify(o))}`;
+  const bad = [
+    undefined,
+    "",
+    "bl_consent=a1",
+    "bl_consent=a0",
+    `xbl_consent=${yes}`,
+    enc({ v: 0, analytics: true, marketing: false, at: "2026-12-18T12:00:00Z" }),
+    enc({ v: 1, analytics: "yes", marketing: false, at: "2026-12-18T12:00:00Z" }),
+    enc({ v: 1, analytics: true, at: "2026-12-18T12:00:00Z" }),
+    enc({ v: 1, analytics: true, marketing: false, at: "not a date" }),
+    enc({ v: 1, analytics: true, marketing: false, at: "2026-06-18T11:00:00Z" }),
+    enc({ v: 1, analytics: true, marketing: false, at: "2026-12-19T12:00:00Z" }),
+    "bl_consent=%7Bbroken",
+  ];
+  for (const b of bad) assert.equal(parseConsent(b, now), null, String(b));
+  // Floor: a choice made 181 days ago still counts.
+  assert.deepEqual(parseConsent(enc({ v: 1, analytics: true, marketing: false, at: "2026-06-20T12:00:00Z" }), now), { analytics: true });
 });
 
 test("page data never carries bracketed placeholders, and reads back unchanged", () => {

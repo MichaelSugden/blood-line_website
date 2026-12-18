@@ -1,5 +1,5 @@
 import { redirectBody, redirectImportBody, redirectImportQuery, redirectListQuery, redirectTestBody } from "@workspace/api-zod";
-import { normalisePath, redirectDecision, siteUrls } from "@workspace/content";
+import { isSafeLocation, isUnsafePath, normalisePath, redirectDecision, siteUrls } from "@workspace/content";
 import { type Database, schema } from "@workspace/db";
 import { and, asc, count, eq, ilike, ne, or, type SQL } from "drizzle-orm";
 import { audit } from "../audit";
@@ -16,18 +16,19 @@ const MAX_HOPS = 10;
 
 type Draft = { fromPath: string; toPath: string; statusCode: 301 | 302 | 410; note: string | null };
 
-// Site relative target: normalised path, query and fragment kept. Absolute targets must be https.
+// Site relative target: normalised path, query and fragment kept. Absolute targets must be https URLs typed as such
+// (data-model.md 4.16); scheme-relative and backslash forms ("//host", "/\\host", "/%2F/host") are refused (QA-M1).
 export function normaliseTarget(to: string): string | null {
   const v = to.trim();
   if (/^https:\/\//i.test(v)) {
+    if (!isSafeLocation(v)) return null;
     try {
-      const u = new URL(v);
-      return u.username || u.password ? null : u.toString();
+      return new URL(v).toString();
     } catch {
       return null;
     }
   }
-  if (!/^\/(?!\/)/.test(v) || /[\s\\]/.test(v)) return null;
+  if (!v.startsWith("/") || /\s/.test(v) || isUnsafePath(v.split(/[?#]/)[0]!) || !isSafeLocation(v)) return null;
   const cut = v.search(/[?#]/);
   const path = cut < 0 ? v : v.slice(0, cut);
   const rest = cut < 0 ? "" : v.slice(cut);
@@ -147,7 +148,8 @@ export function registerRedirectRoutes(add: AddRoute, deps: ApiDeps) {
       if (!body.path.startsWith("/")) throw new ApiError(400, "validation_failed", "the path must start with /", { path: "invalid_path" });
       const d = await redirectDecision(db, body.path.split(/[?#]/)[0]!);
       const answer =
-        d.kind === "row" ? { status: d.status, location: d.status === 410 ? null : d.to, rule: "table" }
+        d.kind === "unsafe" ? { status: 404, location: null, rule: "unsafe" }
+        : d.kind === "row" ? { status: d.status, location: d.status === 410 ? null : d.to, rule: "table" }
         : d.kind === "gone" ? { status: 410, location: null, rule: "code" }
         : d.kind === "moved" ? { status: 301, location: d.to, rule: "code" }
         : d.kind === "upload" ? (d.to ? { status: 301, location: d.to, rule: "upload" } : { status: 410, location: null, rule: "upload" })

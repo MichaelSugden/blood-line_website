@@ -66,6 +66,9 @@ export function matchRoute(pathname: string): Route {
 // Path of blog index page n in a locale.
 export const blogPagePath = (locale: Locale, page: number) => (page <= 1 ? FIXED_PATHS.blog[locale] : `${FIXED_PATHS.blog[locale]}page/${page}/`);
 
+// A request target read as a path on this site: "//host/x" stays the path "//host/x" (never another host).
+export const requestUrl = (target: string) => new URL(`http://localhost${target.startsWith("/") ? target : `/${target}`}`);
+
 export type NavKey = "home" | "services" | "caseStudies" | "about" | "team" | "contact";
 export type Crumb = { name: string; href?: string };
 export type Consent = { analytics: boolean };

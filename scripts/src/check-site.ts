@@ -1,7 +1,8 @@
 // Route, head, language and machine-surface checks against a running site, with expectations read from the copy files
 // (docs/copy/<locale>/) and the strategy sitemap (docs/strategy/sitemap.md), never from the database.
-// Usage: tsx src/check-site.ts <base-url> [--indexable] [--self-test]
-// The base URL must equal SITE_URL on the server. --indexable states that the server runs with SITE_INDEXABLE=true.
+// Usage: tsx src/check-site.ts <base-url> [--indexable [--gtm]] [--self-test]
+// The base URL must equal SITE_URL on the server. --indexable states that the server runs with SITE_INDEXABLE=true;
+// --gtm that it also has a GTM_ID (the page CSP then allows the Tag Manager hosts).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,6 +123,12 @@ const decode = (s: string) =>
 const norm = (s: string) => s.replace(/\[CONFIRM:\s*([^\]]*)\]/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ").trim();
 const textOf = (html: string) => norm(decode(html.replace(/<[^>]+>/g, "")));
 
+// The language switch's accessible name as global.md states it.
+export function switchName(locale: Locale): string {
+  const text = readFileSync(path.join(DOCS, "copy", locale, "global.md"), "utf8");
+  return /^- \[fixed\] Other language accessible name \([^)]*\): (.+)$/m.exec(text)?.[1]?.trim() ?? "";
+}
+
 type CopyFacts = { title: string; description: string; h1: string; para: string };
 
 // Title, description, H1 and the first rendered paragraph from a copy file (one section of legal.md per page).
@@ -167,6 +174,7 @@ export function textProblems(locale: Locale, html: string): string[] {
     ["faux dash", / - | -- |--/g],
     ["curly quote", /[\u2018\u2019\u201c\u201d]/g],
     ["raw placeholder", /\[CONFIRM/g],
+    ["template slot", /[{}]/g],
   ];
   if (locale === "nl") rules.push(["formal address", /(?<![\p{L}\p{N}'-])(?:u|uw)(?![\p{L}\p{N}'-])/giu]);
   for (const [name, re] of rules) {
@@ -176,7 +184,40 @@ export function textProblems(locale: Locale, html: string): string[] {
   return fail;
 }
 
-export type Mode = { base: string; indexable: boolean };
+export type Mode = { base: string; indexable: boolean; gtm?: boolean };
+
+// Copy template slot shapes ("{label name}", "{countries, joined with commas}") anywhere in the raw response, scripts,
+// JSON-LD and meta tags included (QA-m7).
+const SLOT = /\{[a-z][a-z0-9 ,'-]*\}/g;
+
+// Security headers on public HTML (api-design.md section 2, QA-M2), and the nonce on every executable script.
+export function headerProblems(m: Mode, headers: Headers, html: string): string[] {
+  const fail: string[] = [];
+  const csp = headers.get("content-security-policy");
+  if (!csp) return ["Content-Security-Policy missing"];
+  const dir = (name: string) => csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? "";
+  if (dir("frame-ancestors") !== "frame-ancestors 'none'") fail.push(`CSP frame-ancestors "${dir("frame-ancestors")}"`);
+  const script = dir("script-src");
+  const nonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(script)?.[1];
+  if (!nonce) fail.push("CSP script-src without a nonce");
+  if (/unsafe-inline|unsafe-eval|strict-dynamic|\*/.test(script)) fail.push(`CSP script-src too wide: "${script}"`);
+  if (/unsafe-inline/.test(dir("style-src"))) fail.push("CSP style-src allows unsafe-inline");
+  for (const want of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'"]) if (!csp.includes(want)) fail.push(`CSP lacks ${want}`);
+  const gtmHosts = /googletagmanager|google-analytics/.test(csp);
+  const wantGtm = m.indexable && m.gtm === true;
+  if (gtmHosts !== wantGtm) fail.push(wantGtm ? "CSP lacks the GTM host" : "CSP allows the GTM host where GTM is off");
+  const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map((x) => x[1]!).filter((a) => !/type="application\/(?:ld\+)?json"/.test(a));
+  const without = scripts.filter((a) => !nonce || !a.includes(`nonce="${nonce}"`));
+  if (without.length) fail.push(`${without.length} script without the CSP nonce`);
+  if (/<[a-z][^>]*\sstyle="/i.test(html)) fail.push("style attribute in the page (the CSP blocks it)");
+  if (headers.get("x-frame-options") !== "DENY") fail.push(`X-Frame-Options "${headers.get("x-frame-options")}"`);
+  if (headers.get("referrer-policy") !== "strict-origin-when-cross-origin") fail.push(`Referrer-Policy "${headers.get("referrer-policy")}"`);
+  if (headers.get("x-content-type-options") !== "nosniff") fail.push("X-Content-Type-Options missing");
+  if (!/camera=\(\)/.test(headers.get("permissions-policy") ?? "")) fail.push("Permissions-Policy missing");
+  // HSTS only over https (HSTS=on); this check runs against an http SITE_URL.
+  if (m.base.startsWith("http:") && headers.get("strict-transport-security")) fail.push("Strict-Transport-Security on an http origin");
+  return fail;
+}
 
 const expectedHreflang = (m: Mode, e: Expect): string[] => {
   if (!m.indexable || e.status !== 200 || e.noindex || e.filtered || !e.pair || e.pairNoindex) return [];
@@ -202,7 +243,10 @@ export function checkPage(m: Mode, e: Expect, status: number, headers: Headers, 
   if (h1 !== f.h1) fail.push(`h1 "${h1}", wanted "${f.h1}"`);
   const body = textOf(one(html, /<main[^>]*>([\s\S]*?)<\/main>/) ?? "");
   if (!f.para || !body.includes(f.para)) fail.push(`main copy missing: "${f.para.slice(0, 60)}"`);
-  if (/[\ue000\ue001]/.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) fail.push("placeholder delimiter outside the page data");
+  if (/[\ue000-\ue003]/.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) fail.push("placeholder delimiter outside the page data");
+  const slots = html.match(SLOT);
+  if (slots) fail.push(`${slots.length} template slot in the response: ${slots[0]}`);
+  fail.push(...headerProblems(m, headers, html));
   if (html.includes("[CONFIRM")) fail.push("raw [CONFIRM marker in output");
   fail.push(...textProblems(e.locale, html));
 
@@ -228,6 +272,12 @@ export function checkPage(m: Mode, e: Expect, status: number, headers: Headers, 
   else {
     if (decode(attrOf(link, "href") ?? "") !== wantSwitch) fail.push(`language switch to "${attrOf(link, "href")}", wanted "${wantSwitch}"`);
     if (attrOf(link, "lang") !== other || attrOf(link, "hreflang") !== other) fail.push(`language switch lang/hreflang "${attrOf(link, "lang")}"/"${attrOf(link, "hreflang")}"`);
+    // WCAG 2.5.3: the accessible name holds the visible text, and both come from global.md (QA-m1).
+    const visible = textOf(one(nav!, /<a\s[^>]*>([\s\S]*?)<\/a>/) ?? "");
+    const name = decode(attrOf(link, "aria-label") ?? "");
+    const fromCopy = switchName(e.locale);
+    if (!visible || !name.toLowerCase().includes(visible.toLowerCase())) fail.push(`language switch accessible name "${name}" lacks its text "${visible}"`);
+    else if (name !== fromCopy) fail.push(`language switch accessible name "${name}", copy says "${fromCopy}"`);
   }
 
   // hreflang: exactly {en, nl, x-default}, absolute, only on indexable pairs (section 3).
@@ -388,10 +438,10 @@ export function checkReciprocal(m: Mode, pages: Map<string, { status: number; se
 function modeOf(args: string[]): Mode {
   const base = (args.find((a) => /^https?:\/\//.test(a)) ?? "").replace(/\/$/, "");
   if (!/^https?:\/\//.test(base)) {
-    console.error("usage: tsx src/check-site.ts <base-url> [--indexable] [--self-test]");
+    console.error("usage: tsx src/check-site.ts <base-url> [--indexable [--gtm]] [--self-test]");
     process.exit(2);
   }
-  return { base, indexable: args.includes("--indexable") };
+  return { base, indexable: args.includes("--indexable"), gtm: args.includes("--gtm") };
 }
 
 async function main() {
@@ -481,6 +531,21 @@ const WANT: Record<string, string> = {
   "sitemap: x-default on the Dutch-only post": "alternates of ",
   "hreflang not reciprocal": "does not link back",
   "hreflang counted off production": "pages carry hreflang, expected 0",
+  "CSP missing": "Content-Security-Policy missing",
+  "CSP allows framing": "CSP frame-ancestors",
+  "CSP with unsafe-inline scripts": "CSP script-src too wide",
+  "inline script without the nonce": "script without the CSP nonce",
+  "GTM host where GTM is off": "CSP allows the GTM host",
+  "GTM host missing where GTM is on": "CSP lacks the GTM host",
+  "style attribute in the page": "style attribute",
+  "X-Frame-Options missing": "X-Frame-Options",
+  "HSTS on http": "Strict-Transport-Security on an http origin",
+  "template slot in the page data": "template slot in the response",
+  "template slot in JSON-LD": "template slot in the response",
+  "template slot in visible text": "template slot",
+  "slot token printed": "placeholder delimiter",
+  "language switch name without its text": "lacks its text",
+  "language switch name not from the copy": "copy says",
 };
 
 // Known-bad cases: each mutation of a real page or surface must make the checker fail with its own failure text.
@@ -536,6 +601,23 @@ async function selfTest(m: Mode) {
     ["nl: x-default on the Dutch-only post", nlPost, 200, b2.headers, b2.body.replace("</title>", `</title>${xd}`)],
     ["nl: Dutch-only post switches to the English blog", nlPost, 200, b2.headers, b2.body.replace('href="/" lang="en"', 'href="/blog/" lang="en"')],
     ["en: English-only post links a Dutch page", enPost, 200, b3.headers, b3.body.replace('href="/nl/" lang="nl"', 'href="/nl/blog/" lang="nl"')],
+    // Headers, slots and the language switch name (fix round 1).
+    ["CSP missing", home, 200, hdr(h.headers, "content-security-policy", null), h.body],
+    ["CSP allows framing", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace("frame-ancestors 'none'", "frame-ancestors *")), h.body],
+    ["CSP with unsafe-inline scripts", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")), h.body],
+    ["inline script without the nonce", home, 200, h.headers, h.body.replace("</head>", "<script>void 0</script></head>")],
+    m.gtm
+      ? ["GTM host missing where GTM is on", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace(/ https:\/\/[^ ;]*(?:googletagmanager|google-analytics)[^ ;]*/g, "")), h.body]
+      : ["GTM host where GTM is off", home, 200, hdr(h.headers, "content-security-policy", (h.headers.get("content-security-policy") ?? "").replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com")), h.body],
+    ["style attribute in the page", home, 200, h.headers, h.body.replace(/<h2 class="v2-h2/, '<h2 style="margin-top:0" class="v2-h2')],
+    ["X-Frame-Options missing", home, 200, hdr(h.headers, "x-frame-options", null), h.body],
+    ["HSTS on http", home, 200, hdr(h.headers, "strict-transport-security", "max-age=31536000"), h.body],
+    ["template slot in the page data", home, 200, h.headers, h.body.replace('<script type="application/json" id="__DATA__">{', '<script type="application/json" id="__DATA__">{"x":"Meet the {label name} team",')],
+    ["template slot in JSON-LD", home, 200, h.headers, h.body.replace('<script type="application/ld+json">{', '<script type="application/ld+json">{"name":"{client name}",')],
+    ["template slot in visible text", home, 200, h.headers, inMain(h.body, "Meet the {Label} team")],
+    ["slot token printed", home, 200, h.headers, inMain(h.body, "Meet the \ue002a98749e4\ue003 team")],
+    ["language switch name without its text", home, 200, h.headers, h.body.replace('aria-label="NL, Nederlands"', 'aria-label="Nederlands"')],
+    ["language switch name not from the copy", nlSvc, 200, s.headers, s.body.replace('aria-label="EN, English"', 'aria-label="EN English"')],
   ];
   if (m.indexable) {
     const set = hreflangLinks(s.body);
@@ -590,7 +672,7 @@ async function selfTest(m: Mode) {
   for (const [name, fail] of surface) verdict(name, fail);
 
   const total = bad.length + surface.length;
-  const DECLARED = m.indexable ? 35 : 29;
+  const DECLARED = m.indexable ? 49 : 43;
   if (total !== DECLARED) {
     console.log(`ERROR | ran ${total} known-bad cases, declared ${DECLARED}`);
     process.exit(2);

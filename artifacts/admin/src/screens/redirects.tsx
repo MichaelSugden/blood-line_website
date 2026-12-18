@@ -15,6 +15,7 @@ const RULE: Record<string, string> = {
   code: "a fixed rule in the site code",
   upload: "the rule for old uploaded files",
   canonical: "the address clean-up rule (case or trailing slash)",
+  unsafe: "the rule for addresses that could lead off the site",
   none: "no rule",
 };
 type Form = { id: string | null; fromPath: string; toPath: string; statusCode: "301" | "302" | "410"; note: string };
@@ -50,7 +51,9 @@ function TestTool() {
           <Alert>
             {test.data.status === null
               ? "No redirect. The site shows the page at this address, or its 404 page."
-              : test.data.status === 410
+              : test.data.rule === "unsafe"
+                ? "404 Not found, never a redirect: an address that starts with two slashes or a backslash could lead off the site."
+                : test.data.status === 410
                 ? `410 Gone, by ${RULE[test.data.rule]}.`
                 : `${test.data.status} redirect to ${test.data.location}, by ${RULE[test.data.rule]}.`}
           </Alert>

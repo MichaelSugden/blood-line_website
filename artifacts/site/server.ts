@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import type { ContactFormState } from "@workspace/api-zod";
 import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, loadSession, proxyHops, readCookie, SESSION_COOKIE } from "@workspace/api-server";
 import compression from "compression";
-import { fixedCopy, loadServices, needsHostFix, redirectDecision, siteUrls } from "@workspace/content";
+import { fixedCopy, isSafeLocation, loadServices, needsHostFix, redirectDecision, siteUrls } from "@workspace/content";
 import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema, withDedicatedDb } from "@workspace/db";
 import { mailFromEnv } from "@workspace/mail";
 import { seedOnEmpty } from "@workspace/scripts/seed";
@@ -19,7 +19,10 @@ import { pinoHttp } from "pino-http";
 import type { ViteDevServer } from "vite";
 import type { RenderContext, RenderResult, SiteEnv } from "./src/entry-server";
 import { ADMIN_CSP, adminDevCsp, adminHtmlHeaders, allowedOrigins } from "./src/server/admin";
+import type { Lead } from "./src/server/head";
+import { firstUse, LEAD_COOKIE, leadCookieValue, readLead } from "./src/server/lead";
 import { robotsTxt, SITEMAP_FILES, sitemapFor, sitemapIndex } from "./src/server/machine";
+import { addNonce, hstsValue, newNonce, PERMISSIONS_POLICY, PLAIN_CSP, siteCsp } from "./src/server/security";
 
 loadRootEnv();
 
@@ -67,10 +70,11 @@ const MEDIA_TYPES: Record<string, string> = { avif: "image/avif", webp: "image/w
 // Keeps "<" out of the inline JSON so it cannot close the script element.
 const serialise = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
 
-function fillTemplate(template: string, r: RenderResult): string {
-  return template
+// Template and head scripts carry the request's CSP nonce; the body and the page data never hold a script.
+function fillTemplate(template: string, r: RenderResult, nonce: string): string {
+  return addNonce(template, nonce)
     .replace('<html lang="en">', `<html lang="${r.lang}"${r.review ? " data-review" : ""}>`)
-    .replace("<!--app-head-->", r.head)
+    .replace("<!--app-head-->", addNonce(r.head, nonce))
     .replace("<!--app-html-->", r.html)
     .replace(
       "<!--app-data-->",
@@ -101,6 +105,8 @@ async function main() {
   }
 
   const env = siteEnv();
+  const hsts = hstsValue(env.siteUrl, process.env);
+  const secureCookies = env.siteUrl.startsWith("https://");
   const db = getDb();
   const storage = createStorage();
 
@@ -145,7 +151,23 @@ async function main() {
     else if (/^\/admin(?:\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex, nofollow");
     else if (/^\/api(?:\/|$)/.test(req.path)) res.set("X-Robots-Tag", "noindex");
     if (/^\/(?:api|admin)(?:\/|$)/.test(req.path)) res.set({ "X-Frame-Options": "DENY", "Cross-Origin-Resource-Policy": "same-origin" });
+    // Public answers: no framing and a strict policy; pages replace the CSP with their own (QA-M2).
+    else res.set({ "X-Frame-Options": "DENY", "Permissions-Policy": PERMISSIONS_POLICY, "Content-Security-Policy": PLAIN_CSP });
+    if (hsts) res.set("Strict-Transport-Security", hsts);
     next();
+  });
+
+  // Site health (api-design.md section 6): 200 without a database call; ?db=1 runs select 1 with a 2 s limit.
+  app.get("/healthz", async (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    if (req.query.db !== "1") return void res.status(200).json({ ok: true });
+    try {
+      await Promise.race([getPool().query("select 1"), new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 2000).unref())]);
+      res.status(200).json({ ok: true, db: true });
+    } catch (err) {
+      req.log.warn({ err }, "health check: database not reachable");
+      res.status(503).json({ ok: false, db: false });
+    }
   });
 
   // Redirects before routing, at most one hop (technical SEO section 2.1): host and protocol, normalised path, table
@@ -160,11 +182,18 @@ async function main() {
       const isApi = /^\/api(?:\/|$)/.test(path);
       const hostFix = env.indexable && !isApi && needsHostFix(env.siteUrl, req.headers.host, req.get("x-forwarded-proto"));
       const origin = hostFix ? env.siteUrl : "";
+      // Every Location stays on the site, or is an absolute https URL from a stored row (QA-M1).
       const moved = (to: string, status = 301) => {
+        if (!isSafeLocation(to, env.siteUrl)) {
+          req.log.warn({ rule: "unsafe_location" }, "redirect refused: the target would leave the site");
+          return next();
+        }
         res.set("Cache-Control", "no-cache");
         res.redirect(status, to);
       };
       const decision = await redirectDecision(db, path);
+      // "//host", "/\\host" and similar never redirect; they render the 404 page.
+      if (decision.kind === "unsafe") return next();
       if (decision.kind === "none") return hostFix ? moved(origin + raw) : next();
       if (decision.kind === "row") {
         void db
@@ -182,7 +211,6 @@ async function main() {
         return res.status(410).type("text/plain").set("Cache-Control", "no-cache").send("Gone");
       }
       return moved(origin + decision.to + query);
-      next();
     } catch (error) {
       next(error);
     }
@@ -305,16 +333,22 @@ async function main() {
 
   const issueToken = (locale: Locale) => contact.token(locale);
 
+  // Page CSP: GTM hosts only where the container may load (indexable production with an id, never in preview).
+  const gtmAllowed = (preview: boolean) => env.indexable && Boolean(env.gtmId) && !preview;
+  const pageCsp = (res: Response, nonce: string, preview: boolean) =>
+    res.set("Content-Security-Policy", siteCsp({ nonce, gtm: gtmAllowed(preview), dev: vite ? {} : undefined }));
+
   // Server render of one URL; `form` re-renders the contact page with a refused post's values and errors.
-  async function renderPage(url: string, cookie: string | undefined, form?: ContactFormState, preview = false) {
+  async function renderPage(url: string, cookie: string | undefined, form?: ContactFormState, preview = false, lead: Lead | null = null) {
     let template = prodTemplate;
     let entry = prodEntry;
     if (vite) {
       template = await vite.transformIndexHtml(url, await readFile(path.join(siteRoot, "index.html"), "utf8"));
       entry = (await vite.ssrLoadModule("/src/entry-server.tsx")) as EntryServer;
     }
-    const result = await entry!.render(url, { db, env, cookie, contact: { token: issueToken, form }, preview });
-    return { result, html: fillTemplate(template, result) };
+    const result = await entry!.render(url, { db, env, cookie, contact: { token: issueToken, form }, preview, lead });
+    const nonce = newNonce();
+    return { result, html: fillTemplate(template, result, nonce), nonce };
   }
 
   // Contact form (api-design.md section 3): a plain form post without scripts, JSON for the script enhanced form.
@@ -330,8 +364,9 @@ async function main() {
       res.status(status).json({ error: { code, message: code.replace(/_/g, " "), ...(fields ? { fields } : {}) }, token: state.token });
       return;
     }
-    const { result, html } = await renderPage(FIXED_PATHS.contact[locale], req.headers.cookie, state);
+    const { result, html, nonce } = await renderPage(FIXED_PATHS.contact[locale], req.headers.cookie, state);
     res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Content-Language": result.lang });
+    pageCsp(res, nonce, false);
     if (env.indexable) res.set("X-Robots-Tag", "noindex");
     res.send(html);
   }
@@ -366,6 +401,12 @@ async function main() {
         res.set("Cache-Control", "no-store");
         // The notification goes out after the response; failures are retried by the sweep.
         const id = outcome.id;
+        // One-time signed flag for generate_lead, only for a stored submission (technical SEO section 14).
+        if (id && outcome.event === "stored") {
+          const topic = typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
+          const value = leadCookieValue(secret.secret, { formLanguage: locale, serviceTopic: topic, sourcePath: FIXED_PATHS.contact[locale] }, id);
+          res.cookie(LEAD_COOKIE, value, { path: to, httpOnly: true, sameSite: "lax", secure: secureCookies, maxAge: 600_000 });
+        }
         if (id) res.on("finish", () => void contact.deliver(id).catch((err: unknown) => logger.error({ err }, "contact notification failed")));
         if (wantsJson(req)) res.status(200).json({ ok: true, redirect: to });
         else res.redirect(303, to);
@@ -387,10 +428,17 @@ async function main() {
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     try {
-      const asked = new URL(req.originalUrl, "http://localhost").searchParams.has("preview");
+      const asked = new URL(`http://localhost${req.originalUrl}`).searchParams.has("preview");
       const preview = asked && req.query.preview === "1" && Boolean(await loadSession(db, readCookie(req.headers.cookie, SESSION_COOKIE)));
-      const { result, html } = await renderPage(req.originalUrl, req.headers.cookie, undefined, preview);
-      res.status(result.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": asked ? "private, no-store" : "no-cache", "Content-Language": result.lang });
+      // The lead flag is read once and always cleared, on its own path only.
+      const thankYou = LOCALES.find((l) => FIXED_PATHS.thankYou[l] === req.path);
+      const flag = thankYou ? readCookie(req.headers.cookie, LEAD_COOKIE) : undefined;
+      const read = flag ? readLead(secret.secret, flag) : null;
+      const lead = read && firstUse(read.id) ? read.lead : null;
+      const { result, html, nonce } = await renderPage(req.originalUrl, req.headers.cookie, undefined, preview, lead);
+      if (flag !== undefined) res.clearCookie(LEAD_COOKIE, { path: req.path, httpOnly: true, sameSite: "lax", secure: secureCookies });
+      res.status(result.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": asked || flag !== undefined ? "private, no-store" : "no-cache", "Content-Language": result.lang });
+      pageCsp(res, nonce, preview);
       if (env.indexable && result.robots.startsWith("noindex")) res.set("X-Robots-Tag", result.robots);
       if (preview) res.set("X-Robots-Tag", "noindex, nofollow");
       res.send(html);

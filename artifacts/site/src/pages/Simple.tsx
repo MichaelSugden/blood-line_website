@@ -19,13 +19,13 @@ export function ThankYou({ g, d }: { g: GlobalData; d: FixedPage }) {
       </PageHead>
       <section className="v2-box" aria-labelledby="next-h">
         <div className="v2-in">
-          <h2 className="v2-h2" id="next-h" style={{ marginTop: 0 }}>
+          <h2 className="v2-h2 u-mt-0" id="next-h">
             <Copy c={c["2.section-heading"]} accent={1} />
           </h2>
           <p className="v2-intro">
             <Copy c={c["2.next-step"]} />
           </p>
-          <div className="v2-actions" style={{ justifyContent: "flex-start" }}>
+          <div className="v2-actions u-start">
             {home?.href ? (
               <a className="v2-btn" href={safeHref(home.href)}>
                 <Copy c={home} /> <ArrowRight />
@@ -64,7 +64,7 @@ export function Legal({ g, crumbs, d, which, updated }: { g: GlobalData; crumbs:
       <section className="v2-box" aria-labelledby="legal-contact-h">
         <div className="v2-in v2-article">
           {d.bodyHtml ? <Rich html={d.bodyHtml} /> : null}
-          <h2 className="v2-h2" id="legal-contact-h" style={{ marginTop: d.bodyHtml ? 56 : 0, fontSize: "clamp(28px, 2.8vw, 40px)" }}>
+          <h2 className={`v2-h2 u-h2-sm ${d.bodyHtml ? "u-mt-56" : "u-mt-0"}`} id="legal-contact-h">
             <Copy c={c[`${n}.contact-heading`]} />
           </h2>
           <p className="v2-intro">
@@ -85,7 +85,7 @@ export function NotFound({ g, d }: { g: GlobalData; d: FixedPage }) {
       <p className="v2-intro">
         <Copy c={c["1.text"]} />
       </p>
-      <ul className="v2-chips" style={{ justifyContent: "flex-start", marginTop: 32 }}>
+      <ul className="v2-chips u-start u-mt-32">
         {links.map((l, i) =>
           l?.href ? (
             <li key={i}>

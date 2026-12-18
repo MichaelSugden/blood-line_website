@@ -37,14 +37,41 @@ export function Header({ g, locale, nav, alternate }: { g: GlobalData; locale: L
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLAnchorElement>(null);
   const closeRef = useRef<HTMLAnchorElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
   const linkedIn = linkedInUrl(g);
 
+  // While the drawer is open everything behind it is inert, Tab cycles inside it and Escape closes it from anywhere
+  // (QA-M4); on close focus returns to the menu button.
   useEffect(() => {
+    const drawer = drawerRef.current;
     document.body.classList.toggle("locked", open);
+    for (const el of drawer?.parentElement?.children ?? []) if (el !== drawer && el instanceof HTMLElement) el.inert = open;
     if (open) closeRef.current?.focus();
     else if (opened.current) menuRef.current?.focus();
     opened.current = open;
+    if (!open || !drawer) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const stops = [...drawer.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const inside = drawer.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+        e.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   // Without scripts the menu opens through :target (href="#site-menu"); with scripts it is a toggle button.
@@ -96,13 +123,7 @@ export function Header({ g, locale, nav, alternate }: { g: GlobalData; locale: L
           </a>
         </div>
       </header>
-      <div
-        className={`drawer v2-drawer${open ? " open" : ""}`}
-        id={DRAWER_ID}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) setOpen(false);
-        }}
-      >
+      <div ref={drawerRef} className={`drawer v2-drawer${open ? " open" : ""}`} id={DRAWER_ID}>
         <a ref={closeRef} className="dclose" href="#top" role="button" onClick={toggle(false)} onKeyDown={space(false)}>
           <span className="sr-only">
             <Copy c={c["2.close-button-name"]} />

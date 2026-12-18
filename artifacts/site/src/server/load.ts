@@ -28,7 +28,8 @@ import type { Database } from "@workspace/db";
 import { FIXED_PATHS, type Locale } from "@workspace/i18n";
 import { crumbName } from "../components/chrome";
 import { parseConsent } from "../components/consent";
-import { blogPagePath, type Crumb, matchRoute, type NavKey, type PageData, type PostDates, type Template } from "../routes";
+import { blogPagePath, type Crumb, matchRoute, type NavKey, type PageData, type PostDates, requestUrl, type Template } from "../routes";
+import type { Lead } from "./head";
 
 export type SiteEnv = {
   // Canonical origin (SITE_URL), never taken from the Host header.
@@ -47,6 +48,8 @@ export type RenderContext = {
   contact?: { token: (locale: Locale) => string; form?: ContactFormState };
   // Draft preview: set by the server only for ?preview=1 with a valid admin session (api-design.md section 2).
   preview?: boolean;
+  // generate_lead values, only on the thank-you page right after a stored submission (technical SEO section 14).
+  lead?: Lead | null;
 };
 
 // What the head builder needs; never sent to the client.
@@ -100,7 +103,7 @@ const listJoin = (items: string[], locale: Locale) => new Intl.ListFormat(locale
 const FILTERS = ["label", "service"];
 
 export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> {
-  const { pathname, searchParams } = new URL(url, "http://localhost");
+  const { pathname, searchParams } = requestUrl(url);
   const route = matchRoute(pathname);
   const locale = route.locale;
   const other: Locale = locale === "en" ? "nl" : "en";

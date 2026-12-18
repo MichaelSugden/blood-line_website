@@ -47,7 +47,8 @@ Site settings read from the environment:
 |-|-|
 | `SITE_URL` | Canonical origin, for example `https://bloodline.agency` (no trailing slash). Canonical, Open Graph and JSON-LD URLs use it, never the request host. Unset, the server falls back to `http://localhost:<PORT>` and logs a warning |
 | `SITE_INDEXABLE` | `true` only on production after cut-over. Anything else: `noindex, nofollow` in the robots meta and the `X-Robots-Tag` header on every response, and `[CONFIRM]` values highlighted |
-| `GTM_ID` | Google Tag Manager container (`GTM-XXXXXXX`). Unset or malformed: no tag code at all. Set: consent defaults (all denied) in the head, and the container loads only after a visitor accepts analytics cookies |
+| `GTM_ID` | Google Tag Manager container (`GTM-XXXXXXX`). Unset or malformed: no tag code at all. Set (on an indexable server): consent defaults (all denied) in the head, the container loads only after a visitor accepts analytics cookies, and the page CSP allows the Google Tag Manager and Analytics hosts |
+| `HSTS` | `on` sends `Strict-Transport-Security: max-age=31536000` on every response, only when `SITE_URL` is https. Anything else: no HSTS header |
 
 | Command | What it does |
 |-|-|
@@ -65,20 +66,22 @@ Site settings read from the environment:
 | `corepack pnpm copy:catalog` / `copy:catalog nl` | Rewrites `lib/content/src/generated/fixed-copy.<locale>.json` after a copy change |
 | `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes and both languages (needs a seeded database) |
 | `corepack pnpm test` | Unit tests: admin form fields against the save schemas, rich text output, the SEO text rule, sign-in return paths and preview links (`artifacts/admin`); copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie, page data, redirect rules, sitemaps and robots.txt (`artifacts/site`), mail headers, Reply-To encoding and the Resend provider (`lib/mail`), form token, client address and secrets (`artifacts/api-server`) |
-| `corepack pnpm check:site http://localhost:3000` | Against a running site: every English and Dutch URL from the copy files (cross-checked with `docs/strategy/sitemap.md`), filters and 404s, 72 cases: status, `lang`, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots meta and header, the language switch target, hreflang, and a text lint (dashes, curly quotes, raw placeholders, formal Dutch "u"/"uw"); plus robots.txt, the sitemaps and the `/media/` route. The URL given must equal the server's `SITE_URL` |
-| `corepack pnpm check:site http://localhost:3001 --indexable` | The same against a server with `SITE_INDEXABLE=true`: expects 23 hreflang pairs, the sitemap index and 24 URLs per language sitemap. Without the flag the check expects noindex everywhere, no hreflang and 404 sitemaps |
-| `corepack pnpm check:site <url> [--indexable] --self-test` | Feeds broken copies of real pages and surfaces to the same checks (29 cases, 35 with `--indexable`); each must fail with its own message |
-| `corepack pnpm check:redirects <url> [--indexable]` | Every row of the `redirects` table (plus its upper-case and no-slash forms) answers one 301 to its target and the target answers 200; normalisation, the 410 rules and a migrated upload; with `--indexable`, the `www.` and `*.replit.app` host fixes |
-| `corepack pnpm check:redirects <url> --self-test` | Plants a two-hop chain and a dead target in the table, requires exactly those to fail, then removes them (7 cases) |
+| `corepack pnpm check:site http://localhost:3000` | Against a running site: every English and Dutch URL from the copy files (cross-checked with `docs/strategy/sitemap.md`), filters and 404s, 72 cases: status, `lang`, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots meta and header, the language switch target and its accessible name (holds the visible text and equals the line in `global.md`), hreflang, security headers (CSP with a per-response script nonce on every executable script and `frame-ancestors 'none'`, no `unsafe-inline`, Google hosts only with `--gtm`; `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `nosniff`, no HSTS on an http origin), no `style` attributes, no copy template slot such as `{label name}` anywhere in the response, and a text lint (dashes, curly quotes, raw placeholders, braces, formal Dutch "u"/"uw"); plus robots.txt, the sitemaps and the `/media/` route. The URL given must equal the server's `SITE_URL` |
+| `corepack pnpm check:site http://localhost:3001 --indexable [--gtm]` | The same against a server with `SITE_INDEXABLE=true` (`--gtm`: and a test container id, `GTM_ID=GTM-TEST000`): expects 23 hreflang pairs, the sitemap index and 24 URLs per language sitemap. Without the flag the check expects noindex everywhere, no hreflang and 404 sitemaps |
+| `corepack pnpm check:site <url> [--indexable [--gtm]] --self-test` | Feeds broken copies of real pages, headers and surfaces to the same checks (43 cases, 49 with `--indexable`); each must fail with its own message |
+| `corepack pnpm check:redirects <url> [--indexable]` | Every row of the `redirects` table (plus its upper-case and no-slash forms) answers one 301 to its target and the target answers 200; normalisation, the 410 rules and a migrated upload; 21 off-site forms (`//host`, `/\host`, `/%2F%2Fhost`, `/%5Chost`, mixed case, tabs and newlines, `///host`), sent raw, must answer 404 or 400 and never redirect, with two same-origin floors (`/x//evil.example` and `/About-Us` still redirect on site); every stored target must be on site or absolute https; with `--indexable`, the `www.` and `*.replit.app` host fixes |
+| `corepack pnpm check:redirects <url> --self-test` | Plants a two-hop chain, a dead target and an off-site target (`//evil.example/`) in the table, requires exactly those to fail and the server to refuse the off-site one with a 404, feeds known-bad answers to the off-site and target judges, then removes the rows (15 cases) |
 | `APP_SECRET=<server's> corepack pnpm check:contact <url>` | Contact form against a running site (39 cases): form pages and `?service=`, valid posts in both languages (one row, 303 to the thank-you page, notification sent), refused posts (422 with linked errors and kept values, bad or missing token 400, too fast 400, honeypot answered like a success with nothing stored, repeated or unknown fields 400, JSON body 415), JSON callers, the rate limit (6th post in 10 minutes 429), hostile display names, and the notification job in the check's own process with the log provider and a fake Resend server it starts (success from the returned id, 200 without an id, 500 retried on the backoff steps then `failed`, and the recipient order: the admin setting Contact form recipients first, `CONTACT_TO` only when it is empty). Needs the server's `APP_SECRET` and `DATABASE_URL`; deletes the rows it creates |
 | `... check:contact <url> --resend-fake <port>` | The same plus 2 end to end cases, against a server started with `RESEND_API_KEY=<any test value> MAIL_FROM=no-reply@example.com CONTACT_TO=office@example.com RESEND_BASE_URL=http://127.0.0.1:<port>`; the check runs the fake Resend server on that port. No real mail is sent |
 | `... check:contact <url> --self-test` | Known-bad inputs and two planted providers for every judge of the check (21 cases); each must fail |
-| `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (48 cases), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates |
+| `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (49 cases), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates |
 | `... check:admin-api <url> --self-test` | Known-bad inputs for every judge, and three in-process copies of the real router with one guard removed each (17 cases); each must fail |
 | `APP_SECRET=<server's> corepack pnpm check:admin-ui <url> --server-log <file> [--engines chromium,webkit,firefox] [--shots <dir>] [--front https://localhost:3443]` | Admin app in real browsers against a production build (15 cases per engine, 17 in Chromium): sign in and out, Editor edits a service in both languages and publishes it, Admin-only navigation hidden and a forced Admin URL refused, invite accepted from the logged link, upload with alt text, attach and publish a case study, draft preview, redirect followed in one hop, submissions CSV, keyboard-only sign-in, edit and ordering with a visible focus ring, no console errors and no CSP violations; in Chromium also axe (WCAG 2.1 AA, no serious or critical issue) on 15 screens and screenshots at 1440 and 390 px. Same server and database rules as `check:admin-api`; deletes what it creates. WebKit needs `--front` (a TLS front made at run time; start the server with `SITE_URL=https://localhost:3443`). Browsers: see "Admin app" below |
 | `... check:admin-ui <url> --self-test [--engines ...]` | Known-bad inputs for every judge, plus planted defects in each real browser (low contrast for axe, an inline style for the CSP listener, a removed focus ring); 27 cases with all three engines, each must fail |
 | `corepack pnpm check:launch [url] [--production]` | Launch readiness, read-only, against `DATABASE_URL` and the environment it runs in: `[CONFIRM]` placeholders in published content and fixed copy (both languages), missing or note-like alt text on images published pages show, missing template images (post cover, case study hero, label logo, team photo), published records missing a required language (posts publish per language, so a post needs one published language), published records with an empty required field (the admin publish rules), legal page text, contact recipients (the settings list or, when it is empty, `CONTACT_TO`) and mail provider, `APP_SECRET`, `SITE_URL` https, default share image, draft or hidden team members and logos that published pages refer to. With a URL, `/` and `/nl/` must answer 200; with `--production` also `SITE_INDEXABLE`, robots.txt, the sitemaps and no `noindex` on any sitemap URL. Lists every issue grouped by rule and exits 1 while any remain |
-| `corepack pnpm check:launch --self-test` | A launch-ready fixture passes, and one planted defect per rule fails that rule alone (75 cases, with the current alt texts as a floor when a database is reachable) |
+| `corepack pnpm check:launch --self-test` | A launch-ready fixture passes, and one planted defect per rule fails that rule alone (85 cases, with the current alt texts as a floor when a database is reachable) |
+| `corepack pnpm check:public-ui <url> --gtm <url> [--engines chromium,webkit,firefox]` | Public site in real browsers (20 cases per engine). `<url>`: a server without `SITE_INDEXABLE`; `--gtm`: one with `SITE_INDEXABLE=true` and a test container id (`GTM_ID=GTM-TEST000`; never the client's container). No request reaches Google: every Google tag, analytics and ads host is answered by a local stub `gtm.js` that only records its loads and the data layer, and the run fails if any Google request is answered by anything else or a container id is not a `GTM-TEST` id. 15 pages hydrate under the page CSP with 0 violations and 0 console errors; no Google request before a choice, one container request after Accept all, none after Reject all, and an old `a0`/`a1` cookie shows the banner again; `generate_lead` once after a real submission with consent (three values, nothing typed), none on reload, on a direct visit or without consent; `click_email`, `click_linkedin` and `click_language_switch` only with consent and GTM; the menu drawer by keyboard at 360, 390, 768 and 1024 px (20 Tab and 20 Shift+Tab stay inside, the page behind is inert, Escape closes it and focus returns to the menu button) and the no-script menu; axe on 4 pages (WCAG 2.1 AA, `label-content-name-mismatch` evaluated); every image drawn at its file's aspect ratio at 1440 and 390 px; per engine, every Google request answered by the stub (at least 5 container loads). Needs `DATABASE_URL`; deletes the contact rows it creates |
+| `... check:public-ui <url> --self-test [--engines ...]` | Planted defects in each real browser (an inline script under the CSP, a switch name without its text, a stretched logo, a page without scripts, one Google request let past the stub and sent on to the local server, never to Google) and known-bad inputs for every judge; 38 cases with all three engines, each must fail. The stubbed path must pass first, or the self-test stops |
 | `corepack pnpm admin:create` | First Admin: prompts for email and password (the password is not shown), refuses weak passwords and refuses when an active Admin exists (`--additional` overrides). For scripts: `--email <address>` with the password on standard input |
 | `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
@@ -93,7 +96,7 @@ bash scripts/proofs/check-extract.sh               # redirect table count and se
 bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings, redirects), deleted seed redirect re-inserted, reads (port 5436), 18 cases
 bash lib/db/proofs/check-baseline.sh                # start-up baseline: empty, migrated, pre-created matching, 11 pre-created differences (port 5440), 18 cases
 bash lib/db/proofs/check-baseline.sh --known-bad    # the same against a copy without the refusal: must fail the 11 differences
-bash scripts/proofs/check-launch.sh                 # check:launch on a seeded database (port 5441): one planted change per rule, env plants, sabotaged judges, 22 cases
+bash scripts/proofs/check-launch.sh                 # check:launch on a seeded database (port 5441): one planted change per rule, env plants, sabotaged judges, 25 cases
 ```
 
 `scripts/proofs/check-extract.sh` needs the intake folder next to `03-build/` (it regenerates `scripts/seed-data/`); the
@@ -122,7 +125,24 @@ Schema changes always go through `db:generate` and a committed migration; never 
 - Redirects run before any page, in one hop: host and protocol (production only), lower case and trailing slash, the
   `redirects` table (hits counted), the 410 rules for old WordPress paths, then the canonical form. Every redirect
   is a 301.
+- A path that starts with two slashes, a backslash or an encoded form of either (`//host`, `/\host`, `/%2F%2Fhost`,
+  `/%5Chost`) is answered 404 and never redirected, so no Location header can lead off the site. The same rule refuses
+  such targets in the admin (create, edit, CSV import: 422 `invalid_target`) and the admin test tool answers 404 for
+  them; a stored target is either a site path or an absolute https URL.
 - Public pages are gzip compressed when the browser accepts it; the API, the admin and `/media/` files are not.
+- Security headers on public pages: a Content-Security-Policy with a new script nonce per response (no
+  `unsafe-inline`; styles come from the stylesheet and the one `<noscript>` rule allowed by its hash), `frame-ancestors
+  'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` and
+  `nosniff`. The Google Tag Manager and Analytics hosts are allowed only when GTM is on. HSTS only with `HSTS=on` and an
+  https `SITE_URL`. The admin keeps its own CSP.
+- Consent cookie `bl_consent`: URI-encoded JSON `{"v":1,"analytics":true|false,"marketing":false,"at":"<ISO time>"}`,
+  kept for 182 days. Any other value (including the old `a0`/`a1`) counts as no choice and the banner shows again.
+- Analytics events (only after analytics consent and only when GTM is on): `generate_lead` on the thank-you page once
+  after a stored submission (a signed one-time `bl_lead` cookie scoped to the thank-you path, 10 minutes;
+  `form_language`, `service_topic`, `source_path`, never what the visitor typed), and `click_email`, `click_linkedin`,
+  `click_language_switch` (with `language`).
+- `/healthz` answers `{"ok":true}` without touching the database; `/healthz?db=1` also runs `select 1` with a 2 second
+  limit and answers 503 when it fails.
 - `robots.txt` allows everything off production; on production it blocks `/admin/` and `/api/` and names
   `/sitemap.xml`. `/sitemap.xml`, `/sitemap-en.xml` and `/sitemap-nl.xml` answer 404 off production.
 
@@ -283,8 +303,11 @@ it) and binds `0.0.0.0` (`HOST`).
 8. **Before cut-over.** Run `corepack pnpm check:launch https://<app>.replit.app` with the production
    `DATABASE_URL` read as in step 7 and the production secrets exported in that shell (the environment rules read the
    shell's environment). Work through its list with the client.
-9. **Cut-over.** Add the custom domain, set `SITE_URL=https://bloodline.agency` and `SITE_INDEXABLE=true`, publish,
-   then run `corepack pnpm check:launch https://bloodline.agency --production`; it must end `RESULT PASS`.
+9. **Cut-over.** Add the custom domain, set `SITE_URL=https://bloodline.agency`, `SITE_INDEXABLE=true`,
+   `GTM_ID=GTM-PZGGLWLP` (the client's container) and `HSTS=on`, publish, then run
+   `corepack pnpm check:launch https://bloodline.agency --production`; it must end `RESULT PASS` (it fails while
+   `GTM_ID` is unset or malformed, while the home page lacks the consent defaults, and on production while HSTS is
+   missing).
 
 ### Secrets and settings
 
@@ -301,7 +324,8 @@ it) and binds `0.0.0.0` (`HOST`).
 | `TRUST_PROXY_HOPS` | **Required value check** | Default 1; set from spike S5 (how many proxies Replit adds to `X-Forwarded-For`) |
 | `SITE_URL` | **Required** | `https://<app>.replit.app` before cut-over, `https://bloodline.agency` after; https, no trailing slash |
 | `SITE_INDEXABLE` | **Required** | `false` (or unset) until cut-over, then `true` |
-| `GTM_ID` | Optional | Google Tag Manager container; unset means no tag code |
+| `GTM_ID` | **Required at cut-over** | Google Tag Manager container (`GTM-PZGGLWLP`); unset means no tag code and `check:launch` fails |
+| `HSTS` | **`on` at cut-over** | Sends `Strict-Transport-Security` (one year) when `SITE_URL` is https; leave unset before the custom domain works |
 | `MEDIA_ENV` | Leave unset | `prod` on a deployment, `dev` elsewhere |
 | `STORAGE_BACKEND` | Leave unset | A deployment always uses App Storage; `local` is refused there |
 | `REPLIT_BUCKET_ID` | Optional | App Storage bucket; default is the app's default bucket |

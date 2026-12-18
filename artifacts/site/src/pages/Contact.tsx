@@ -152,13 +152,12 @@ export function Contact({ g, crumbs, d, form }: { g: GlobalData; crumbs: Crumb[]
               </div>
             ) : null}
             <form
-              className="v2-form"
+              className="v2-form u-mt-40"
               method="post"
               action={paths.contact}
               aria-label={c["2.form-name"]?.text}
               aria-describedby={hasAlert ? "f-alert" : undefined}
               onSubmit={onSubmit}
-              style={{ marginTop: 40 }}
             >
               <p className="note">
                 <Copy c={c["2.required-fields-note"]} />

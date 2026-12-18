@@ -9,11 +9,31 @@ import { Copy } from "./text";
 // <noscript> style hides the banner and the "Cookie settings" button.
 
 export const CONSENT_COOKIE = "bl_consent";
+// Bump when the banner's categories or text change: older choices then count as no choice and the banner asks again.
+export const CONSENT_VERSION = 1;
 const MAX_AGE = 60 * 60 * 24 * 182;
 
-export function parseConsent(cookieHeader: string | undefined): Consent | null {
-  const m = /(?:^|;\s*)bl_consent=(a[01])(?:;|$)/.exec(cookieHeader ?? "");
-  return m ? { analytics: m[1] === "a1" } : null;
+type Stored = { v: number; analytics: boolean; marketing: boolean; at: string };
+
+// The cookie holds { v, analytics, marketing, at } (api-design.md section 7). Anything else, the old "a0"/"a1" values
+// included, a choice older than the cookie's lifetime, or a time in the future, is no choice.
+export function parseConsent(cookieHeader: string | undefined, now = Date.now()): Consent | null {
+  const m = /(?:^|;\s*)bl_consent=([^;]*)/.exec(cookieHeader ?? "");
+  if (!m?.[1]) return null;
+  try {
+    const c = JSON.parse(decodeURIComponent(m[1])) as Partial<Stored>;
+    if (c.v !== CONSENT_VERSION || typeof c.analytics !== "boolean" || typeof c.marketing !== "boolean" || typeof c.at !== "string") return null;
+    const at = Date.parse(c.at);
+    if (!Number.isFinite(at) || at > now + 60_000 || now - at > MAX_AGE * 1000) return null;
+    return { analytics: c.analytics };
+  } catch {
+    return null;
+  }
+}
+
+// Cookie value for a choice made now; marketing stays false (no marketing category on this site, worklog-b3 item 8).
+export function consentValue(c: Consent, now = new Date()): string {
+  return encodeURIComponent(JSON.stringify({ v: CONSENT_VERSION, analytics: c.analytics, marketing: false, at: now.toISOString() } satisfies Stored));
 }
 
 type Gtag = (...args: unknown[]) => void;
@@ -38,7 +58,7 @@ export function loadGtm(id: string) {
 
 function store(c: Consent, gtmId: string | null) {
   const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${CONSENT_COOKIE}=${c.analytics ? "a1" : "a0"}; Max-Age=${MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+  document.cookie = `${CONSENT_COOKIE}=${consentValue(c)}; Max-Age=${MAX_AGE}; Path=/; SameSite=Lax${secure}`;
   window.gtag?.("consent", "update", { analytics_storage: c.analytics ? "granted" : "denied" });
   if (c.analytics && gtmId) loadGtm(gtmId);
 }

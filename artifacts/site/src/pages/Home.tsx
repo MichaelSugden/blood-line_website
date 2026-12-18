@@ -111,7 +111,7 @@ export function Home({ d, regionText }: { d: HomeData; regionText: { heading: st
       <section className="v2-box v2-feature" aria-labelledby="choose-h">
         <img className="v2-glow" src="/design/glow.webp" width={635} height={677} alt="" loading="lazy" decoding="async" />
         <div className="v2-in">
-          <h2 className="v2-h2" id="choose-h" style={{ marginTop: 0 }}>
+          <h2 className="v2-h2 u-mt-0" id="choose-h">
             <Copy c={c["4.heading"]} accent={1} />
           </h2>
           <ol className="v2-steps">
@@ -136,7 +136,7 @@ export function Home({ d, regionText }: { d: HomeData; regionText: { heading: st
         <img className="v2-numbg" src="/design/numbers.webp" width={640} height={310} alt="" loading="lazy" decoding="async" />
         <div className="v2-in">
           <div className="v2-head">
-            <h2 className="v2-h2" id="num-h" style={{ marginTop: 0 }}>
+            <h2 className="v2-h2 u-mt-0" id="num-h">
               <Copy c={c["5.heading"]} accent={1} />
             </h2>
             <p>

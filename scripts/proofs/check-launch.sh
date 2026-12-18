@@ -14,7 +14,7 @@ LOG="$WORK/pg.log"
 KB=".known-bad-launch"
 CASES=0
 FAILED=0
-DECLARED=22
+DECLARED=25
 
 "$ROOT/node_modules/.bin/pglite-server" --db=memory:// --host=127.0.0.1 --port="$PORT" --max-connections=6 >"$LOG" 2>&1 &
 SERVER_PID=$!
@@ -26,7 +26,7 @@ sql() { (cd "$ROOT/lib/db" && node -e 'const pg=require("pg");const c=new pg.Cli
 val() { (cd "$ROOT/lib/db" && node -e 'const pg=require("pg");const c=new pg.Client({connectionString:process.env.DATABASE_URL});c.connect().then(()=>c.query(process.argv[1])).then(r=>{console.log(String(Object.values(r.rows[0]??{})[0]??""));return c.end()},e=>{console.error(e.message);process.exit(1)})' "$1"); }
 
 # Environment with every setting launch-ready, so the content rules stand alone.
-GOOD_ENV=(APP_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef SITE_URL=https://example.test RESEND_API_KEY=test-value MAIL_FROM=no-reply@example.test CONTACT_TO=office@example.test)
+GOOD_ENV=(APP_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef SITE_URL=https://example.test RESEND_API_KEY=test-value MAIL_FROM=no-reply@example.test CONTACT_TO=office@example.test GTM_ID=GTM-TEST000)
 # Writes "rule n" lines for one run; the run must end with its own RESULT line.
 counts() {
   local out
@@ -46,11 +46,21 @@ expect_delta() {
   if [ -z "$bad" ] && [ "$(wc -l <"$WORK/now.txt")" -ge 13 ]; then echo "ok   | $name ($rule $change)"; else echo "FAIL | $name: $bad"; FAILED=$((FAILED + 1)); fi
 }
 
+# Two rules move together (name, rule1, change1, rule2, change2).
+expect_delta2() {
+  CASES=$((CASES + 1))
+  local name="$1" r1="$2" c1="$3" r2="$4" c2="$5"
+  counts > "$WORK/now.txt"
+  local bad
+  bad="$(awk -v r1="$r1" -v c1="$c1" -v r2="$r2" -v c2="$c2" 'NR==FNR{b[$1]=$2;next}{want=b[$1]+($1==r1?c1:0)+($1==r2?c2:0); if($2!=want) print $1" "b[$1]"->"$2}' "$WORK/base.txt" "$WORK/now.txt")"
+  if [ -z "$bad" ] && [ "$(wc -l <"$WORK/now.txt")" -ge 13 ]; then echo "ok   | $name ($r1 $c1, $r2 $c2)"; else echo "FAIL | $name: $bad"; FAILED=$((FAILED + 1)); fi
+}
+
 perl -e 'alarm 400; exec @ARGV or die "exec failed: $!"' "$ROOT/node_modules/.bin/tsx" src/seed.ts > "$WORK/seed.log" 2>&1 || { echo "ERROR | seed failed"; tail -5 "$WORK/seed.log"; exit 2; }
 counts > "$WORK/base.txt"
 CASES=$((CASES + 1))
 # locale-missing 0: two seeded posts are in one language only; contact 0: CONTACT_TO stands in for the empty settings list.
-if grep -qx 'confirm 68' "$WORK/base.txt" && grep -qx 'legal-missing 4' "$WORK/base.txt" && grep -qx 'secret 0' "$WORK/base.txt" && grep -qx 'locale-missing 0' "$WORK/base.txt" && grep -qx 'contact 0' "$WORK/base.txt"; then
+if grep -qx 'confirm 68' "$WORK/base.txt" && grep -qx 'legal-missing 4' "$WORK/base.txt" && grep -qx 'secret 0' "$WORK/base.txt" && grep -qx 'locale-missing 0' "$WORK/base.txt" && grep -qx 'contact 0' "$WORK/base.txt" && grep -qx 'figures-hidden 7' "$WORK/base.txt" && grep -qx 'analytics 0' "$WORK/base.txt"; then
   echo "ok   | seeded baseline: $(tr '\n' ',' <"$WORK/base.txt")"
 else
   echo "FAIL | seeded baseline: $(tr '\n' ',' <"$WORK/base.txt")"; FAILED=$((FAILED + 1))
@@ -107,6 +117,12 @@ sql "update client_logos set show_on_home = true where id = (select id from clie
 expect_delta "another draft logo marked for home" draft-reference 1
 sql "update client_logos set show_on_home = false where id = (select id from client_logos where show_on_home order by sort_order desc limit 1)"
 
+sql "update case_studies set figures_confirmed_at = now() where id = $CASE"
+# Confirmed figures are shown, so their two [CONFIRM] metric values become confirm issues.
+expect_delta2 "figures of one case study confirmed" figures-hidden -1 confirm 2
+sql "update case_studies set figures_confirmed_at = null where id = $CASE"
+
+expect_delta "no GTM_ID" analytics 1 GTM_ID=
 expect_delta "APP_SECRET of 20 characters" secret 1 APP_SECRET=short-secret-20chars
 expect_delta "SITE_URL on http" site-url 1 SITE_URL=http://example.test
 expect_delta "no mail provider key" mail 1 RESEND_API_KEY=
@@ -125,13 +141,14 @@ sabotage() {
   [ "$n" = 1 ] || { echo "ERROR | sabotage target for \"$name\" found $n times"; exit 2; }
   P="$pattern" R="$replacement" perl -0pi -e 's/\Q$ENV{P}\E/$ENV{R}/' "$KB/launch/judge.ts"
   out="$(perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 120 "$ROOT/node_modules/.bin/tsx" "$KB/run.ts" 2>&1)"; code=$?
-  if [ "$code" = 1 ] && grep -qx "RESULT FAIL | $want of 75 self-test cases" <<<"$out"; then echo "ok   | sabotaged judge, $name: self-test fails $want cases"; else echo "FAIL | sabotaged judge, $name: exit $code, $(grep '^RESULT\|^ERROR' <<<"$out")"; FAILED=$((FAILED + 1)); fi
+  if [ "$code" = 1 ] && grep -qx "RESULT FAIL | $want of 85 self-test cases" <<<"$out"; then echo "ok   | sabotaged judge, $name: self-test fails $want cases"; else echo "FAIL | sabotaged judge, $name: exit $code, $(grep '^RESULT\|^ERROR' <<<"$out")"; FAILED=$((FAILED + 1)); fi
 }
 sabotage "legal rule removed" 'add("legal-missing", `${p.key} (${p.locale})`, "no legal text in the page body");' 'void 0;' 2
 sabotage "note-like alt rule off" 'for (const [re, why] of NOTE_PATTERNS) if (re.test(alt)) return why;' '' 9
 sabotage "robots Disallow rule removed" 'add("robots", "/robots.txt", "Disallow: / for every crawler");' 'void 0;' 1
 sabotage "required translation text not checked" 'for (const k of req.tr) if (blank(t.fields[k])) add("field-missing", at, `${k} is empty`);' 'void 0;' 2
 sabotage "contact issue when either source is empty" 'pickRecipients(s?.contactRecipients, to)' '(to.length && s?.contactRecipients?.length ? to : [])' 2
+sabotage "hidden result figures not reported" 'if (item.hiddenFigures) add(' 'if (false) add(' 1
 sabotage "post with no published language not checked" 'if (!required.length && item.type !== "client_logos" && !item.translations.some((t) => t.published))' 'if (false)' 1
 
 if [ "$CASES" != "$DECLARED" ]; then echo "ERROR | ran $CASES cases, declared $DECLARED"; exit 2; fi

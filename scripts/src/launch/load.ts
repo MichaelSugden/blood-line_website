@@ -51,6 +51,7 @@ export async function loadLaunchData(pool: ReturnType<typeof getPool>): Promise<
     for (const r of rows) {
       const parent = r.parent as Row;
       const figures = parent.figures_confirmed_at !== null && parent.figures_confirmed_at !== undefined;
+      let hidden = 0;
       const translations: Translation[] = trs
         .filter((t) => t.parent_id === r.id)
         .map((t) => {
@@ -58,6 +59,8 @@ export async function loadLaunchData(pool: ReturnType<typeof getPool>): Promise<
           const locale = tr.locale as Locale;
           const media = ids(tr.og_media_id, ...(p.type === "posts" ? refs.filter((x) => x.post_id === r.id && x.locale === locale).map((x) => x.media_id) : []));
           const drop = p.type === "case_studies" && !figures ? ["metrics"] : [];
+          // Result figures the site hides until figures_confirmed_at is set (api-design.md 5.1).
+          if (drop.length && tr.is_published === true && Array.isArray(tr.metrics)) hidden += tr.metrics.length;
           return { locale, published: tr.is_published === true, fields: publicFields(tr, drop), media };
         });
       const item: Item = { type: p.type, id: String(r.id), name: String(r.name), status: String(parent.status), fields: publicFields(parent), translations, media: [], covers: {} };
@@ -69,6 +72,7 @@ export async function loadLaunchData(pool: ReturnType<typeof getPool>): Promise<
         item.cleared = parent.consent_recorded_at !== null;
       } else if (p.type === "case_studies") {
         item.covers = { "case study hero image": (parent.hero_media_id as string | null) ?? null };
+        item.hiddenFigures = hidden;
         item.media = ids(parent.card_media_id, parent.about_media_id, parent.challenge_media_id, parent.strategy_media_id, parent.results_media_id, ...gallery.filter((g) => g.case_study_id === r.id).map((g) => g.media_id));
       } else if (p.type === "posts") {
         item.covers = { "post cover image": (parent.cover_media_id as string | null) ?? null };

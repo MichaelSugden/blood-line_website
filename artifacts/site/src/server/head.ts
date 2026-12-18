@@ -125,7 +125,13 @@ const consentDefaults = (granted: boolean) =>
   "functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted',wait_for_update:500});" +
   (granted ? "gtag('consent','update',{analytics_storage:'granted'});" : "");
 
-export function buildHead(env: SiteEnv, page: PageData, head: HeadInfo, status: number): string {
+// Hides the banner and the "Cookie settings" button without scripts; its hash is in the page CSP.
+export const NOSCRIPT_CSS = ".v2-consent,.js-only{display:none!important}";
+
+// Conversion event for one stored submission (technical SEO section 14): no personal data, only these three values.
+export type Lead = { formLanguage: "en" | "nl"; serviceTopic: string; sourcePath: string };
+
+export function buildHead(env: SiteEnv, page: PageData, head: HeadInfo, status: number, lead?: Lead | null): string {
   const tags: string[] = [];
   const canonical = head.canonicalPath ? abs(env, head.canonicalPath) : null;
   tags.push(`<title>${attr(head.title)}</title>`);
@@ -166,11 +172,16 @@ export function buildHead(env: SiteEnv, page: PageData, head: HeadInfo, status: 
   const ld = status === 200 ? jsonLd(env, page, head) : null;
   if (ld) tags.push(`<script type="application/ld+json">${scriptJson(ld)}</script>`);
   // Without scripts nothing can track, so the banner and its footer button are hidden.
-  tags.push("<noscript><style>.v2-consent,.js-only{display:none!important}</style></noscript>");
+  tags.push(`<noscript><style>${NOSCRIPT_CSS}</style></noscript>`);
   // GTM: indexable production only, with a valid id; the container loads after analytics consent (manager ruling, B4).
   if (env.indexable && page.gtmId && GTM_ID.test(page.gtmId) && page.global) {
     const granted = page.consent?.analytics === true;
     tags.push(`<script>${consentDefaults(granted)}</script>`);
+    // generate_lead once, on the thank-you page after a stored submission, only with analytics consent.
+    if (granted && lead && page.template === "thankYou") {
+      const event = { event: "generate_lead", form_language: lead.formLanguage, service_topic: lead.serviceTopic, source_path: lead.sourcePath };
+      tags.push(`<script>window.dataLayer.push(${scriptJson(event)});</script>`);
+    }
     // Basic consent mode: the container loads only after analytics consent.
     if (granted) {
       tags.push(

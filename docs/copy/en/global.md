@@ -47,10 +47,12 @@
 - [fixed] Switch group name (nav aria-label): Language
 - [fixed] Current language (span, aria-current): EN
 - [fixed] Other language (a, lang="nl", hreflang="nl"): NL
-- [fixed] Other language accessible name (a aria-label, lang="nl"): Nederlands
+- [fixed] Other language accessible name (a aria-label, lang="nl"): NL, Nederlands
 
 > The link goes to the counterpart page; on a post with no Dutch version it goes to `/nl/blog/` (`page-requirements.md` P20).
-> The Dutch pages mirror this: "NL" current, "EN" link named "English" with `lang="en"`.
+> The Dutch pages mirror this: "NL" current, "EN" link named "EN, English" with `lang="en"`.
+> Copy note (do not undo): the name is "NL, Nederlands", not "Nederlands". It starts with the visible label, so a speech
+> user who says "click NL" reaches the link (WCAG 2.5.3, QA-m1, 2026-12-18); the language name stays for screen readers.
 
 ## 4. Breadcrumbs (every page except Home, Thank you and 404)
 

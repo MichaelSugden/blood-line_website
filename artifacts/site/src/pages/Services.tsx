@@ -27,7 +27,7 @@ export function ServicesOverview({ g, crumbs, d, cases }: { g: GlobalData; crumb
           {d.services.map((s) => (
             <li key={s.id} id={s.anchor}>
               <div className="v2-card v2-teaser">
-                <h3 style={{ marginTop: 0 }}>
+                <h3 className="u-mt-0">
                   <a href={s.path}>
                     <T v={s.name} />
                   </a>
@@ -116,8 +116,8 @@ export function ServicePage({ g, crumbs, d }: { g: GlobalData; crumbs: Crumb[] |
           ))}
         </ul>
         {s.idealFor.length ? (
-          <div style={{ marginTop: 72 }}>
-            <h2 className="v2-h2" id="ideal-h" style={{ marginTop: 0, fontSize: "clamp(28px, 2.8vw, 40px)" }}>
+          <div className="u-mt-72">
+            <h2 className="v2-h2 u-mt-0 u-h2-sm" id="ideal-h">
               <Copy c={c["6.ideal-for-heading-shown-only-when-the-list-has-items"]} />
             </h2>
             <ul className="v2-ticks">

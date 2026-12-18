@@ -1,7 +1,7 @@
 import type { CopyView, MediaView } from "@workspace/content";
 import { type ConfirmPart, confirmParts, confirmPlain, safeHref } from "@workspace/content/rich-text";
 import type { ReactNode } from "react";
-import { fromWire } from "../wire";
+import { fromWire, slotToken } from "../wire";
 
 // Every visible text field goes through these helpers: placeholders render as <span data-confirm> (ruling R6), never
 // with their brackets.
@@ -78,10 +78,10 @@ export function T({ v, ...opts }: { v: string | null | undefined } & Opts) {
 // Text for attributes (alt, aria-label): brackets removed.
 export const plain = (v: string | null | undefined) => (v ? confirmPlain(fromWire(v)) : "");
 
-// Fills a copy pattern such as "Meet the {label name} team".
+// Fills a copy pattern such as "Meet the {label name} team"; page data carries each slot as its wire token.
 export function fill(c: CopyView | undefined, values: Record<string, string>): CopyView | undefined {
   if (!c) return undefined;
-  const sub = (s: string) => s.replace(/\{([^{}]+)\}/g, (m, k: string) => values[k] ?? m);
+  const sub = (s: string) => Object.entries(values).reduce((acc, [k, v]) => acc.split(slotToken(k)).join(v), s);
   return { ...c, text: sub(c.text), html: sub(c.html) };
 }
 

@@ -1,7 +1,11 @@
 // Redirect check against a running site: every row of the redirects table answers exactly one redirect to its target,
 // and the target answers 200 (technical SEO sections 2.1 to 2.3). Rows are read from the database the server uses.
+// Off-site forms (scheme-relative, backslash, encoded, control characters) are sent raw and must never redirect, and
+// every stored target must be a site path or an absolute https URL (QA-M1).
 // Usage: tsx src/check-redirects.ts <base-url> [--indexable] [--self-test]
 import { request } from "node:http";
+import { connect } from "node:net";
+import { isSafeLocation } from "@workspace/content";
 import { closeDb, getPool, loadRootEnv } from "@workspace/db";
 
 type Row = { from_path: string; to_path: string; status_code: number };
@@ -49,6 +53,90 @@ async function run(base: string, want: Want, path: string, host?: string): Promi
     target = await get(loc.split("#")[0]!);
   }
   return judge(want, base, first, target);
+}
+
+// Raw request target, written to the socket as is (no client-side URL parsing), so "/\\x" and a tab reach the server.
+async function rawGet(base: string, target: string, host?: string): Promise<Res> {
+  const u = new URL(base);
+  return new Promise((resolve, reject) => {
+    const sock = connect(Number(u.port || 80), u.hostname, () => sock.write(`GET ${target} HTTP/1.1\r\nHost: ${host ?? u.host}\r\nConnection: close\r\n\r\n`));
+    let buf = "";
+    sock.setTimeout(20000, () => sock.destroy(new Error(`timeout ${target}`)));
+    sock.on("data", (d: Buffer) => (buf += d.toString("latin1")));
+    sock.on("error", reject);
+    sock.on("close", () => {
+      const status = Number(/^HTTP\/1\.1 (\d{3})/.exec(buf)?.[1] ?? 0);
+      const head = buf.slice(0, buf.indexOf("\r\n\r\n") + 1 || buf.length);
+      resolve({ status, location: /\r\nlocation: ([^\r]*)/i.exec(head)?.[1] ?? null });
+    });
+  });
+}
+
+const BS = String.fromCharCode(92);
+// Request paths a browser could read as another host (QA-M1): each must answer without a redirect (404, or 400 from the
+// HTTP parser). Built from characters, so the file holds no raw control character.
+export const OFFSITE_PATHS = [
+  "//evil.example",
+  "//evil.example/",
+  "///evil.example/x",
+  "////evil.example",
+  "//EVIL.example/",
+  "//Evil.Example/Path",
+  `/${BS}evil.example`,
+  `/${BS}/evil.example`,
+  `/${BS}${BS}evil.example/`,
+  "/%2F%2Fevil.example",
+  "/%2f%2fevil.example/",
+  "/%2F/evil.example",
+  "/%5Cevil.example",
+  "/%5c%5cevil.example/",
+  `/%5C${BS}evil.example`,
+  "/\t/evil.example",
+  "//\tevil.example",
+  "/\n/evil.example",
+  "/\r\n/evil.example",
+  "//evil.example?x=1",
+  "//evil.example/%2e%2e",
+];
+
+// Where a browser would go: the Location resolved against the request URL.
+export function judgeOffsite(base: string, target: string, r: Res): string[] {
+  const fail: string[] = [];
+  if (r.status >= 300 && r.status < 400) {
+    let lands = "unparseable";
+    try {
+      lands = new URL(r.location ?? "", `${base}/`).origin;
+    } catch {
+      // stays "unparseable"
+    }
+    fail.push(`${r.status} to ${JSON.stringify(r.location)} (browser lands on ${lands})`);
+  } else if (r.status !== 404 && r.status !== 400) fail.push(`answered ${r.status}, wanted 404 or 400`);
+  return fail;
+}
+
+// Same-origin floors: an inner double slash and an encoded escape further in still get their one canonical 301.
+const SAME_ORIGIN_FLOORS: { path: string; to: string }[] = [
+  { path: "/x//evil.example", to: "/x//evil.example/" },
+  { path: "/About-Us", to: "/about-us/" },
+];
+
+// Stored targets: every row is a site path or an absolute https URL (data-model.md 4.16), never a scheme-relative form.
+export function judgeTargets(list: Row[]): string[] {
+  return list.filter((r) => r.status_code !== 410 && !isSafeLocation(r.to_path)).map((r) => `${r.from_path} -> ${JSON.stringify(r.to_path)}`);
+}
+
+async function offsiteCases(base: string, indexable: boolean): Promise<{ name: string; fail: string[] }[]> {
+  const out: { name: string; fail: string[] }[] = [];
+  const hosts: (string | undefined)[] = [undefined];
+  if (indexable) hosts.push(`www.${new URL(base).host}`);
+  for (const host of hosts) {
+    for (const t of OFFSITE_PATHS) out.push({ name: `offsite ${host ? `Host ${host} ` : ""}${JSON.stringify(t)}`, fail: judgeOffsite(base, t, await rawGet(base, t, host)) });
+  }
+  for (const f of SAME_ORIGIN_FLOORS) {
+    const r = await rawGet(base, f.path);
+    out.push({ name: `same-origin floor ${f.path}`, fail: r.status === 301 && r.location === f.to ? [] : [`answered ${r.status} to ${JSON.stringify(r.location)}, wanted 301 to ${f.to}`] });
+  }
+  return out;
 }
 
 const hasFile = (p: string) => /\/[^/]*\.[a-z0-9]{1,5}$/i.test(p);
@@ -147,6 +235,18 @@ async function main(): Promise<number> {
     console.log(`${fail.length ? "FAIL" : "ok  "} | ${c.host ? `Host ${c.host} ` : ""}${c.path} | ${c.want.status}${c.want.to ? ` to ${c.want.to}` : ""}${fail.length ? " | " + fail.join("; ") : ""}`);
     failed += fail.length ? 1 : 0;
   }
+  for (const c of await offsiteCases(base, indexable)) {
+    cases++;
+    if (c.fail.length) {
+      failed++;
+      console.log(`FAIL | ${c.name} | ${c.fail.join("; ")}`);
+    }
+  }
+  console.log(`offsite | ${OFFSITE_PATHS.length * (indexable ? 2 : 1)} unsafe request paths, ${SAME_ORIGIN_FLOORS.length} same-origin floors`);
+  const unsafeRows = judgeTargets(list);
+  cases++;
+  console.log(`${unsafeRows.length ? "FAIL" : "ok  "} | stored targets stay on the site or are absolute https | ${unsafeRows.length ? unsafeRows.join(", ") : `${list.length} rows`}`);
+  failed += unsafeRows.length ? 1 : 0;
   const up = await uploadCase(base);
   cases++;
   console.log(`${up.fail.length ? "FAIL" : "ok  "} | upload ${up.path}${up.fail.length ? " | " + up.fail.join("; ") : ""}`);
@@ -167,6 +267,8 @@ async function selfTest(base: string, indexable: boolean): Promise<number> {
   const planted: Row[] = [
     { from_path: "/b4-planted-chain/", to_path: "/why-us/", status_code: 301 },
     { from_path: "/b4-planted-dead/", to_path: "/b4-no-such-page/", status_code: 301 },
+    // An off-site target written straight into the table (the admin refuses it): flagged, and never sent as a Location.
+    { from_path: "/b4-planted-offsite/", to_path: "//evil.example/", status_code: 301 },
   ];
   let missed = 0;
   const verdict = (name: string, fail: string[], want: string) => {
@@ -184,6 +286,9 @@ async function selfTest(base: string, indexable: boolean): Promise<number> {
     verdict("two-hop chain in the table", results.get("/b4-planted-chain/") ?? [], "target answered 301");
     verdict("dead target in the table", results.get("/b4-planted-dead/") ?? [], "target answered 404");
     verdict("chain also caught in upper case", results.get("/B4-PLANTED-CHAIN/") ?? [], "target answered 301");
+    verdict("off-site stored target flagged", judgeTargets(await rows()), "/b4-planted-offsite/");
+    const live = await get(`${base}/b4-planted-offsite/`);
+    verdict("off-site stored target refused by the server", live.status === 404 && live.location === null ? ["refused with 404"] : [`answered ${live.status} to ${live.location}`], "refused with 404");
     // Only the planted rows (and their variants) may fail: the other rows must still pass.
     const others = failing.filter((p) => !/b4-planted/i.test(p));
     verdict("no other row failed", others.length ? [] : ["others clean"], "others clean");
@@ -194,7 +299,14 @@ async function selfTest(base: string, indexable: boolean): Promise<number> {
   verdict("302 instead of 301", judge({ status: 301, to: "/a/" }, base, { status: 302, location: "/a/" }, { status: 200, location: null }), "answered 302");
   verdict("wrong location", judge({ status: 301, to: "/a/" }, base, { status: 301, location: "/b/" }, { status: 200, location: null }), "location");
   verdict("gone answered as 404", judge({ status: 410 }, base, { status: 404, location: null }, null), "answered 404");
-  const DECLARED = 7;
+  // Off-site judge: today's shapes of the open redirect must each fail.
+  verdict("scheme-relative Location", judgeOffsite(base, "//evil.example", { status: 301, location: "//evil.example/" }), "browser lands on http://evil.example");
+  verdict("backslash Location", judgeOffsite(base, `/${BS}evil.example`, { status: 301, location: `/${BS}evil.example/` }), "browser lands on http://evil.example");
+  verdict("same-origin redirect for an unsafe path", judgeOffsite(base, "/%2F%2Fevil.example", { status: 301, location: "/%2f%2fevil.example/" }), "301 to");
+  verdict("unsafe path rendered as a page", judgeOffsite(base, "//evil.example/", { status: 200, location: null }), "answered 200");
+  verdict("stored target with a backslash", judgeTargets([{ from_path: "/a/", to_path: `/${BS}evil.example/`, status_code: 301 }]), "/a/");
+  verdict("stored http target", judgeTargets([{ from_path: "/b/", to_path: "http://evil.example/", status_code: 301 }]), "/b/");
+  const DECLARED = 15;
   console.log(missed ? `SELF-TEST FAIL | ${missed} of ${DECLARED} known-bad cases passed` : `SELF-TEST PASS | ${DECLARED} of ${DECLARED} known-bad cases caught`);
   return missed ? 1 : 0;
 }

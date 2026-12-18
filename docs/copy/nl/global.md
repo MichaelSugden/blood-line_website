@@ -8,7 +8,7 @@
 - Title: none
 - Meta description: none
 - Status: Dutch draft for approval, round 1, 2026-12-18
-- Source: global.md md5 ebb90bf21f53b11e1a304da0555cb0f4
+- Source: global.md md5 c1bb5b48e53a36257db71cb0126b6e49
 
 > File conventions: the same as the English files (`../voice-guide.md`, section 1). A shippable line starts with
 > `- [field] Element (tag): ` and everything after `): ` is the exact Dutch text that ships. Element names stay in English so
@@ -48,11 +48,13 @@
 - [fixed] Switch group name (nav aria-label): Taal
 - [fixed] Current language (span, aria-current): NL
 - [fixed] Other language (a, lang="en", hreflang="en"): EN
-- [fixed] Other language accessible name (a aria-label, lang="en"): English
+- [fixed] Other language accessible name (a aria-label, lang="en"): EN, English
 
-> This block mirrors the English one: "NL" is current, and the link to the English counterpart is named "English" with
+> This block mirrors the English one: "NL" is current, and the link to the English counterpart is named "EN, English" with
 > `lang="en"`, so a screen reader says it in English. On a Dutch page with no English counterpart (post B2) the link goes to
 > `/blog/`. The tags differ from the English file on purpose (mirrored language); `worklog.md` section 5 lists it.
+> Copy note (do not undo): the name is "EN, English", not "English". It starts with the visible label, so a speech user
+> who says "klik EN" reaches the link (WCAG 2.5.3, QA-m1, 2026-12-18); the language name stays for screen readers.
 
 ## 4. Breadcrumbs (every page except Home, Thank you and 404)
 

@@ -2,7 +2,7 @@ import { HTML_LANG } from "@workspace/i18n";
 import { renderToString } from "react-dom/server";
 import { Router } from "wouter";
 import { App } from "./App";
-import type { PageData } from "./routes";
+import { type PageData, requestUrl } from "./routes";
 import { buildHead, robotsValue } from "./server/head";
 import { loadPage, type RenderContext } from "./server/load";
 import { toWire } from "./wire";
@@ -21,7 +21,7 @@ export type RenderResult = {
 };
 
 export async function render(url: string, rc: RenderContext): Promise<RenderResult> {
-  const { pathname, search } = new URL(url, "http://localhost");
+  const { pathname, search } = requestUrl(url);
   const { status, data, head } = await loadPage(url, rc);
   // Visitor input is sent back as typed, never wire encoded.
   const wire = data.template === "contact" ? { ...toWire(data), form: data.form } : toWire(data);
@@ -33,7 +33,7 @@ export async function render(url: string, rc: RenderContext): Promise<RenderResu
   return {
     status,
     lang: HTML_LANG[data.locale],
-    head: buildHead(rc.env, data, head, status),
+    head: buildHead(rc.env, data, head, status, rc.lead),
     html,
     data: wire,
     review: !rc.env.indexable,

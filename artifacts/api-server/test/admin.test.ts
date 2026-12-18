@@ -75,5 +75,11 @@ test("redirect targets and CSV import rows", () => {
   assert.equal(normaliseTarget("http://example.com/a"), null);
   assert.equal(normaliseTarget("//evil.example/"), null);
   assert.equal(normaliseTarget("javascript:alert(1)"), null);
+  // Every form a browser reads as another host is refused (QA-M1); the absolute https form stays allowed on purpose.
+  const bs = String.fromCharCode(92);
+  for (const t of ["///evil.example/", `/${bs}evil.example`, `/${bs}/evil.example`, "/%2F%2Fevil.example/", "/%2f/evil.example", `/%5C${bs}evil.example`, "/%5cevil.example", "/\t/evil.example", "/\n/evil.example", `https:${bs}${bs}evil.example`, "https://user:pw@evil.example/", "HTTP://evil.example/", "evil.example/"]) {
+    assert.equal(normaliseTarget(t), null, JSON.stringify(t));
+  }
+  assert.equal(normaliseTarget("/x//evil.example"), "/x//evil.example/");
   assert.deepEqual(parseCsv('\uFEFFfrom,to,status\r\n/a/,"/b,c/",301\n\n'), [["from", "to", "status"], ["/a/", "/b,c/", "301"]]);
 });

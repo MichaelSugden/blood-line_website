@@ -1,0 +1,56 @@
+import { createHash, randomBytes } from "node:crypto";
+import { NOSCRIPT_CSS } from "./head";
+
+// Headers on public responses (api-design.md section 2, QA-M2): CSP with a per-request nonce for the head scripts,
+// no framing, a fixed permissions policy, and HSTS only when switched on for an https SITE_URL.
+
+// Hosts the GTM container and GA4 use (Google's CSP guidance for Tag Manager and Analytics 4).
+const GTM_SCRIPT = ["https://www.googletagmanager.com"];
+const GTM_CONNECT = ["https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com"];
+const GTM_IMG = ["https://*.google-analytics.com", "https://*.googletagmanager.com"];
+
+export const newNonce = () => randomBytes(16).toString("base64");
+
+const sha256 = (s: string) => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
+// The <noscript> style that hides the banner without scripts.
+export const NOSCRIPT_STYLE_HASH = sha256(NOSCRIPT_CSS);
+
+export type CspOptions = { nonce: string; gtm: boolean; dev?: { hmrPort?: number } };
+
+export function siteCsp(o: CspOptions): string {
+  const script = ["'self'", `'nonce-${o.nonce}'`, ...(o.gtm ? GTM_SCRIPT : [])];
+  const style = ["'self'", NOSCRIPT_STYLE_HASH];
+  const connect = ["'self'", ...(o.gtm ? GTM_CONNECT : [])];
+  // Development only: Vite injects styles and talks to its HMR socket.
+  if (o.dev) {
+    style.push("'unsafe-inline'");
+    connect.push("ws://localhost:*", "ws://127.0.0.1:*");
+  }
+  return [
+    "default-src 'self'",
+    `script-src ${script.join(" ")}`,
+    `style-src ${o.dev ? style.filter((s) => !s.startsWith("'sha256")).join(" ") : style.join(" ")}`,
+    `img-src 'self' data: ${o.gtm ? GTM_IMG.join(" ") : ""}`.trim(),
+    "font-src 'self'",
+    `connect-src ${connect.join(" ")}`,
+    `frame-src ${o.gtm ? GTM_SCRIPT.join(" ") : "'none'"}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+// Strict policy for public answers that are not pages (redirects, 404 and 410 text, robots.txt, sitemaps).
+export const PLAIN_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+
+export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+
+// HSTS: only for an https SITE_URL with HSTS=on (README cut-over step, after the domain answers over https).
+export function hstsValue(siteUrl: string, env: NodeJS.ProcessEnv): string | null {
+  return env.HSTS === "on" && siteUrl.startsWith("https://") ? "max-age=31536000" : null;
+}
+
+// Adds the nonce to every executable script element of the template and head (data blocks are left alone).
+export const addNonce = (html: string, nonce: string) =>
+  html.replace(/<script(?![^>]*\btype="application\/(?:ld\+)?json")(?=[\s>])/g, `<script nonce="${nonce}"`);

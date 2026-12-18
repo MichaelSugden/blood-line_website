@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { trackClicks } from "./analytics";
 import { ClosingCta, Footer, Header } from "./components/chrome";
 import { CookieBanner } from "./components/consent";
 import { Copy } from "./components/text";
@@ -64,6 +65,8 @@ function PreviewBar({ exit }: { exit: string }) {
 export function App({ page }: { page: PageData }) {
   const g = page.global;
   const [banner, setBanner] = useState(page.consent === null);
+  // Click events go to the data layer only where GTM is enabled; consent is read at each click.
+  useEffect(() => (page.gtmId ? trackClicks() : undefined), [page.gtmId]);
   return (
     <LocaleContext.Provider value={page.locale}>
       <div className="v2">

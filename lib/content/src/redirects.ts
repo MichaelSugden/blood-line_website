@@ -10,10 +10,35 @@ const UNTOUCHED = /^\/(?:assets|fonts|design|media|api|admin)(?:\/|$)/;
 // A last segment with a file extension keeps its form (no trailing slash), as do the old sitemap files.
 const FILE = /\/[^/]*\.[a-z0-9]{1,5}$/i;
 
+// Characters a browser drops or rewrites inside a URL: controls, space and backslash.
+const BAD_CHAR = /[\x00-\x20\x7f\\]/;
+// "//host" and "/\host" are read by browsers as another host; the encoded forms are refused too, in case a proxy decodes.
+const SCHEME_RELATIVE = /^\/(?:[\/\\]|%2f|%5c)/i;
+
+// True for a request path that could make a Location leave the site. Such paths are never normalised or redirected.
+export function isUnsafePath(path: string): boolean {
+  return !path.startsWith("/") || SCHEME_RELATIVE.test(path) || BAD_CHAR.test(path);
+}
+
+// A Location value the site may send: a site path (with query or fragment), the same under the site's own origin, or
+// an absolute https URL (stored redirect rows, data-model.md 4.16).
+export function isSafeLocation(to: string, siteOrigin?: string): boolean {
+  if (/[\x00-\x20\x7f]/.test(to)) return false;
+  if (siteOrigin && to.startsWith(`${siteOrigin}/`)) return isSafeLocation(to.slice(siteOrigin.length));
+  if (to.startsWith("/")) return !isUnsafePath(to.split(/[?#]/)[0]!);
+  if (!/^https:\/\/[^\\]*$/i.test(to)) return false;
+  try {
+    const u = new URL(to);
+    return u.protocol === "https:" && Boolean(u.hostname) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
 // Lookup and canonical form of a request path: lowercase, and a trailing slash unless it names a file.
-// Null for paths the normaliser leaves alone.
+// Null for paths the normaliser leaves alone, unsafe paths included.
 export function normalisePath(path: string): string | null {
-  if (UNTOUCHED.test(path)) return null;
+  if (UNTOUCHED.test(path) || isUnsafePath(path)) return null;
   const lower = path.toLowerCase();
   if (FILE.test(lower) || lower.endsWith("/")) return lower;
   return `${lower}/`;
@@ -61,11 +86,13 @@ export type RedirectDecision =
   | { kind: "moved"; to: string }
   | { kind: "upload"; to: string | null }
   | { kind: "canonical"; to: string }
+  | { kind: "unsafe" }
   | { kind: "none" };
 
 // What the site does with a request path before routing (technical SEO section 2.1): table row, code rule, canonical
 // form. Shared by the site middleware and the admin's redirect test, so the two cannot disagree.
 export async function redirectDecision(db: Database, path: string): Promise<RedirectDecision> {
+  if (isUnsafePath(path)) return { kind: "unsafe" };
   const lookup = normalisePath(path);
   if (lookup === null) return { kind: "none" };
   const [row] = await db.select().from(schema.redirects).where(eq(schema.redirects.fromPath, lookup));

@@ -52,9 +52,9 @@ export function BlogIndex({ g, crumbs, d, dates, page, pages }: { g: GlobalData;
       <section className="v2-box">
         <div className="v2-in">
           {d.posts.length ? (
-            <ul className="v2-posts" style={{ marginTop: 0 }}>
+            <ul className="v2-posts u-mt-0">
               {d.posts.map((p) => (
-                <li key={p.id} style={{ display: "flex" }}>
+                <li key={p.id} className="u-flex">
                   <PostCardItem p={p} dates={dates} level="h2" />
                 </li>
               ))}
@@ -107,7 +107,7 @@ export function Post({ g, crumbs, d, dates }: { g: GlobalData; crumbs: Crumb[] |
   return (
     <>
       <PageHead g={g} crumbs={crumbs} h1={<T v={p.title} />}>
-        <div className="meta-row" style={{ marginTop: 24 }}>
+        <div className="meta-row u-mt-24">
           {when ? (
             <span>
               <Copy c={c["5.published-label"]} />{" "}
@@ -147,8 +147,8 @@ export function Post({ g, crumbs, d, dates }: { g: GlobalData; crumbs: Crumb[] |
         <div className="v2-in v2-article">
           <Rich html={p.bodyHtml} />
           {related ? (
-            <div style={{ marginTop: 56 }}>
-              <h2 className="v2-h2" id="related-h" style={{ fontSize: "clamp(28px, 2.8vw, 40px)" }}>
+            <div className="u-mt-56">
+              <h2 className="v2-h2 u-h2-sm" id="related-h">
                 <Copy c={c["5.related-links-heading-shown-when-a-related-service-or-case-is-set"]} />
               </h2>
               <ul className="v2-related">
@@ -176,7 +176,7 @@ export function Post({ g, crumbs, d, dates }: { g: GlobalData; crumbs: Crumb[] |
           <H2 id="more-h" c={c["5.more-posts-heading-hidden-when-there-are-none"]} accent={1} />
           <ul className="v2-posts">
             {p.more.map((m) => (
-              <li key={m.id} style={{ display: "flex" }}>
+              <li key={m.id} className="u-flex">
                 <PostCardItem p={m} dates={dates} level="h3" />
               </li>
             ))}

@@ -935,7 +935,7 @@
       "field": "fixed"
     },
     "3.other-language-accessible-name": {
-      "text": "English",
+      "text": "EN, English",
       "tag": "a aria-label, lang=\"en\"",
       "element": "Other language accessible name",
       "field": "fixed"
