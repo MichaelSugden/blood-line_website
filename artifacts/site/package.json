@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@workspace/api-server": "workspace:*",
+    "@workspace/api-zod": "workspace:*",
     "@workspace/content": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/i18n": "workspace:*",
+    "@workspace/mail": "workspace:*",
     "@workspace/storage": "workspace:*",
     "drizzle-orm": "catalog:",
     "express": "catalog:",
@@ -21,7 +23,8 @@
     "pino-http": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "wouter": "catalog:"
+    "wouter": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",

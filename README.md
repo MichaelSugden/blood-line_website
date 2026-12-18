@@ -64,12 +64,15 @@ Site settings read from the environment:
 | `corepack pnpm check:copy --locale nl --expect 796` | The same for the Dutch copy (796 shipping lines) and `fixed-copy.nl.json` |
 | `corepack pnpm copy:catalog` / `copy:catalog nl` | Rewrites `lib/content/src/generated/fixed-copy.<locale>.json` after a copy change |
 | `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes and both languages (needs a seeded database) |
-| `corepack pnpm test` | Unit tests: copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie, page data, redirect rules, sitemaps and robots.txt (`artifacts/site`) |
+| `corepack pnpm test` | Unit tests: copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie, page data, redirect rules, sitemaps and robots.txt (`artifacts/site`), mail headers, Reply-To encoding and the Resend provider (`lib/mail`), form token, client address and secrets (`artifacts/api-server`) |
 | `corepack pnpm check:site http://localhost:3000` | Against a running site: every English and Dutch URL from the copy files (cross-checked with `docs/strategy/sitemap.md`), filters and 404s, 72 cases: status, `lang`, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots meta and header, the language switch target, hreflang, and a text lint (dashes, curly quotes, raw placeholders, formal Dutch "u"/"uw"); plus robots.txt, the sitemaps and the `/media/` route. The URL given must equal the server's `SITE_URL` |
 | `corepack pnpm check:site http://localhost:3001 --indexable` | The same against a server with `SITE_INDEXABLE=true`: expects 23 hreflang pairs, the sitemap index and 24 URLs per language sitemap. Without the flag the check expects noindex everywhere, no hreflang and 404 sitemaps |
 | `corepack pnpm check:site <url> [--indexable] --self-test` | Feeds broken copies of real pages and surfaces to the same checks (29 cases, 35 with `--indexable`); each must fail with its own message |
 | `corepack pnpm check:redirects <url> [--indexable]` | Every row of the `redirects` table (plus its upper-case and no-slash forms) answers one 301 to its target and the target answers 200; normalisation, the 410 rules and a migrated upload; with `--indexable`, the `www.` and `*.replit.app` host fixes |
 | `corepack pnpm check:redirects <url> --self-test` | Plants a two-hop chain and a dead target in the table, requires exactly those to fail, then removes them (7 cases) |
+| `APP_SECRET=<server's> corepack pnpm check:contact <url>` | Contact form against a running site (38 cases): form pages and `?service=`, valid posts in both languages (one row, 303 to the thank-you page, notification sent), refused posts (422 with linked errors and kept values, bad or missing token 400, too fast 400, honeypot answered like a success with nothing stored, repeated or unknown fields 400, JSON body 415), JSON callers, the rate limit (6th post in 10 minutes 429), hostile display names, and the notification job in the check's own process with the log provider and a fake Resend server it starts (success from the returned id, 200 without an id, 500 retried on the backoff steps then `failed`). Needs the server's `APP_SECRET` and `DATABASE_URL`; deletes the rows it creates |
+| `... check:contact <url> --resend-fake <port>` | The same plus 2 end to end cases, against a server started with `RESEND_API_KEY=<any test value> MAIL_FROM=no-reply@example.com CONTACT_TO=office@example.com RESEND_BASE_URL=http://127.0.0.1:<port>`; the check runs the fake Resend server on that port. No real mail is sent |
+| `... check:contact <url> --self-test` | Known-bad inputs and two planted providers for every judge of the check (21 cases); each must fail |
 | `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
 Checks with planted failures:
@@ -121,12 +124,34 @@ corepack pnpm check:site http://localhost:3001 --indexable
 corepack pnpm check:redirects http://localhost:3001 --indexable
 ```
 
+## Contact form
+
+- `/contact/` and `/nl/contact/` post to themselves (`application/x-www-form-urlencoded`) and work without JavaScript.
+  Checks run in this order: honeypot (`website` filled: 303 to the thank-you page, nothing stored), field validation
+  (422, the page again with linked errors and the entered values), signed token (missing, forged, other language or
+  older than 24 hours: 400), sent within 3 seconds of the token (400), rate limit (more than 5 stored posts per client
+  address in 10 minutes: 429 with `Retry-After`), then the row is stored and the answer is 303 to `/thank-you/` or
+  `/nl/bedankt/`. With JavaScript the page sends the same post with `Accept: application/json` and renders the same
+  errors.
+- The notification goes out after the answer. The log provider (default) writes recipient, subject and message id to
+  the log at info level and the full message only at debug level; it sends nothing. The Resend provider is used only
+  when `RESEND_API_KEY` is set. A send counts only when the provider returns a message id. Failed sends are retried
+  2, 10, 30 and 120 minutes after the post (a sweep every 5 minutes, one instance at a time), then the row is marked
+  `failed`. The row keeps `email_status`, `email_attempts` and a short error code such as `resend-500` or `timeout`,
+  never the provider's reply or key.
+- The visitor's address is the Reply-To; the display name is a quoted string when it holds only letters, digits,
+  spaces, dots, hyphens and apostrophes, otherwise RFC 2047 encoded words. No confirmation mail goes to the visitor.
+- The client address for the rate limit is read from `X-Forwarded-For` at `TRUST_PROXY_HOPS` from the right (default
+  1, unverified on Replit until spike S5) and stored only as `HMAC-SHA-256(APP_SECRET, address)`.
+
 ## Layout
 
 | Folder | What it holds |
 |-|-|
 | `artifacts/site/` | Express 5 server (`server.ts`: pages, `/media/<key>`, static files, API at `/api`); `src/pages/` templates T01 to T13, `src/components/` header, footer, cookie banner and shared blocks, `src/server/` page loader and head builder, `src/styles.css` the V2 design system on Tailwind 4 |
-| `artifacts/api-server/` | JSON API router (`/api/healthz` so far) |
+| `artifacts/api-server/` | JSON API router (`/api/healthz` so far) and the contact form service (`src/contact/`: token, client address, rate limit, store, notification job and retry sweep) |
+| `lib/api-zod/` | Shared Zod schemas and limits (the contact form) |
+| `lib/mail/` | Mail adapter: log and Resend providers, header encoding, raw message builder and the header readers the checks use |
 | `lib/db/` | Drizzle schema, migrations, pool, migrate runner |
 | `lib/i18n/` | Locales (`en` at the root, `nl` under `/nl/`), route helpers, UI string catalogs |
 | `lib/content/` | Copy parser, rich text renderer, read functions per template, launch issues |

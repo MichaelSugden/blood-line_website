@@ -7,12 +7,17 @@
     "extract": "tsx src/extract-intake.ts",
     "design-assets": "tsx src/design-assets.ts",
     "check:site": "tsx src/check-site.ts",
-    "check:redirects": "tsx src/check-redirects.ts"
+    "check:redirects": "tsx src/check-redirects.ts",
+    "check:contact": "tsx src/check-contact.ts"
   },
   "dependencies": {
+    "@workspace/api-server": "workspace:*",
+    "@workspace/api-zod": "workspace:*",
     "@workspace/content": "workspace:*",
     "@workspace/db": "workspace:*",
+    "@workspace/i18n": "workspace:*",
     "@workspace/images": "workspace:*",
+    "@workspace/mail": "workspace:*",
     "@workspace/storage": "workspace:*",
     "drizzle-orm": "catalog:",
     "sharp": "catalog:"

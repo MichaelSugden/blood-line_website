@@ -37,6 +37,12 @@
     },
     {
       "path": "../api-server"
+    },
+    {
+      "path": "../../lib/api-zod"
+    },
+    {
+      "path": "../../lib/mail"
     }
   ]
 }

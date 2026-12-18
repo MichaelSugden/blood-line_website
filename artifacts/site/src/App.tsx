@@ -36,7 +36,7 @@ function Body({ page }: { page: PageData }) {
     case "post":
       return <Post g={g} crumbs={crumbs} d={page.data} dates={page.dates} />;
     case "contact":
-      return <Contact g={g} crumbs={crumbs} d={page.data} selected={page.selected} />;
+      return <Contact g={g} crumbs={crumbs} d={page.data} form={page.form} />;
     case "thankYou":
       return <ThankYou g={g} d={page.data} />;
     case "legal":

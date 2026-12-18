@@ -14,6 +14,7 @@ import type {
   ServicesOverviewData,
   TeamData,
 } from "@workspace/content";
+import type { ContactFormState } from "@workspace/api-zod/limits";
 import { FIXED_PATHS, ITEM_PREFIXES, LOCALES, localeFromPath, type Locale } from "@workspace/i18n";
 
 // Route table for the public site (sitemap.md): English at the root, Dutch under /nl/ with Dutch paths.
@@ -98,7 +99,8 @@ export type Template =
   | { template: "caseStudy"; data: CaseStudyPageData }
   | { template: "blog"; data: BlogIndexData; dates: PostDates; page: number; pages: number }
   | { template: "post"; data: PostPageData; dates: PostDates }
-  | { template: "contact"; data: ContactData; selected: string | null }
+  // Entered values, errors and the form token (batch B5); values never pass through the placeholder wire encoding.
+  | { template: "contact"; data: ContactData; form: ContactFormState }
   | { template: "thankYou"; data: FixedPage }
   | { template: "legal"; data: LegalData; which: "privacy" | "terms"; updated: string | null }
   | { template: "notFound"; data: FixedPage };

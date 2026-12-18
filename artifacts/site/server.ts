@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createApiRouter } from "@workspace/api-server";
-import { siteUrls } from "@workspace/content";
-import { closeDb, getDb, loadRootEnv, runMigrations, schema } from "@workspace/db";
+import type { ContactFormState } from "@workspace/api-zod";
+import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, proxyHops } from "@workspace/api-server";
+import { fixedCopy, loadServices, siteUrls } from "@workspace/content";
+import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema } from "@workspace/db";
+import { mailFromEnv } from "@workspace/mail";
 import { createStorage, StorageGuardError } from "@workspace/storage";
-import { LOCALES } from "@workspace/i18n";
+import { FIXED_PATHS, LOCALES, type Locale } from "@workspace/i18n";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { pino } from "pino";
@@ -22,10 +25,17 @@ const isProd = process.env.NODE_ENV === "production";
 const siteRoot = isProd ? path.resolve(import.meta.dirname, "..") : import.meta.dirname;
 const clientDir = path.join(siteRoot, "dist/client");
 const port = Number(process.env.PORT ?? 3000);
-// Cookies and credentials never reach the log.
+// Cookies, credentials and client addresses never reach the log.
 const logger = pino({
   level: process.env.LOG_LEVEL ?? "info",
-  redact: ["req.headers.cookie", "req.headers.authorization", "res.headers[\"set-cookie\"]"],
+  redact: [
+    "req.headers.cookie",
+    "req.headers.authorization",
+    "res.headers[\"set-cookie\"]",
+    "req.remoteAddress",
+    "req.headers[\"x-forwarded-for\"]",
+    "req.headers[\"x-real-ip\"]",
+  ],
 });
 
 type EntryServer = { render: (url: string, rc: RenderContext) => Promise<RenderResult> };
@@ -60,7 +70,23 @@ function fillTemplate(template: string, r: RenderResult): string {
     );
 }
 
+// Version of the privacy line shown beside the form (data-model.md 4.15): a hash of its text and link per language.
+function privacyVersion(locale: Locale): string {
+  const c = fixedCopy(locale, "contact");
+  const line = `${c["2.privacy-line"]?.text ?? ""}|${c["2.privacy-link"]?.href ?? ""}`;
+  return `copy-${createHash("sha256").update(line).digest("hex").slice(0, 12)}`;
+}
+
+const wantsJson = (req: Request) => (req.get("accept") ?? "").split(",").some((p) => p.trim().startsWith("application/json"));
+
 async function main() {
+  // Refuses to start in production without APP_SECRET, a valid TRUST_PROXY_HOPS and, for resend, the mail settings.
+  const secret = appSecret(process.env, isProd);
+  if (secret.generated) logger.warn("APP_SECRET is not set: a random secret is used until restart (development only)");
+  const hops = proxyHops(process.env);
+  const mail = mailFromEnv(process.env, logger);
+  if (mail.provider.name === "log") logger[isProd ? "warn" : "info"]({ provider: "log" }, "contact notifications are written to the log, not sent");
+
   if (process.env.SKIP_MIGRATIONS !== "1") {
     await runMigrations();
     logger.info("database migrations applied");
@@ -69,6 +95,24 @@ async function main() {
   const env = siteEnv();
   const db = getDb();
   const storage = createStorage();
+
+  const contact = createContactService({
+    db,
+    pool: getPool(),
+    secret: secret.secret,
+    mail,
+    logger,
+    topics: async (locale) => (await loadServices({ db, locale })).map((s) => s.key),
+    // The notification is read by the team in English.
+    topicLabel: async (key) => {
+      const fixed = fixedCopy("en", "contact");
+      if (key === "full-service") return fixed["2.field-4-option-7"]?.text ?? key;
+      if (key === "other") return fixed["2.field-4-option-8"]?.text ?? key;
+      return (await loadServices({ db, locale: "en" })).find((s) => s.key === key)?.formLabel ?? key;
+    },
+    privacyVersion,
+  });
+  const stopSweep = contact.startSweep();
 
   const app = express();
   app.disable("x-powered-by");
@@ -199,20 +243,93 @@ async function main() {
     app.use(vite.middlewares);
   }
 
+  const issueToken = (locale: Locale) => contact.token(locale);
+
+  // Server render of one URL; `form` re-renders the contact page with a refused post's values and errors.
+  async function renderPage(url: string, cookie: string | undefined, form?: ContactFormState) {
+    let template = prodTemplate;
+    let entry = prodEntry;
+    if (vite) {
+      template = await vite.transformIndexHtml(url, await readFile(path.join(siteRoot, "index.html"), "utf8"));
+      entry = (await vite.ssrLoadModule("/src/entry-server.tsx")) as EntryServer;
+    }
+    const result = await entry!.render(url, { db, env, cookie, contact: { token: issueToken, form } });
+    return { result, html: fillTemplate(template, result) };
+  }
+
+  // Contact form (api-design.md section 3): a plain form post without scripts, JSON for the script enhanced form.
+  const contactLocale = (p: string): ContactLocale => (p === FIXED_PATHS.contact.nl ? "nl" : "en");
+  const formCode = (status: number) => (status === 422 ? "validation_failed" : status === 429 ? "rate_limited" : status === 413 ? "too_large" : status === 415 ? "unsupported_media_type" : "send_failed");
+
+  async function sendForm(req: Request, res: Response, locale: ContactLocale, status: number, state: ContactFormState, retryAfterSec?: number) {
+    res.set("Cache-Control", "no-store");
+    if (retryAfterSec) res.set("Retry-After", String(retryAfterSec));
+    if (wantsJson(req)) {
+      const code = formCode(status);
+      const fields = status === 422 ? state.errors : undefined;
+      res.status(status).json({ error: { code, message: code.replace(/_/g, " "), ...(fields ? { fields } : {}) }, token: state.token });
+      return;
+    }
+    const { result, html } = await renderPage(FIXED_PATHS.contact[locale], req.headers.cookie, state);
+    res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Content-Language": result.lang });
+    if (env.indexable) res.set("X-Robots-Tag", "noindex");
+    res.send(html);
+  }
+
+  const emptyState = (locale: ContactLocale): ContactFormState => ({
+    values: { name: "", email: "", company: "", topic: "", message: "" },
+    errors: {},
+    formError: "send_failed",
+    token: contact.token(locale),
+  });
+
+  const contactPaths = LOCALES.map((l) => FIXED_PATHS.contact[l]);
+  app.post(
+    contactPaths,
+    (req: Request, res: Response, next: NextFunction) => {
+      if (req.is("application/x-www-form-urlencoded")) return next();
+      sendForm(req, res, contactLocale(req.path), 415, emptyState(contactLocale(req.path))).catch(next);
+    },
+    express.urlencoded({ extended: false, limit: "100kb", parameterLimit: 20 }),
+    async (req: Request, res: Response, next: NextFunction) => {
+      const locale = contactLocale(req.path);
+      try {
+        const outcome = await contact.handle({
+          locale,
+          body: req.body,
+          ip: clientIp(req.headers["x-forwarded-for"], req.socket.remoteAddress, hops),
+          userAgent: req.get("user-agent"),
+          sourcePath: FIXED_PATHS.contact[locale],
+        });
+        if (outcome.kind === "form") return await sendForm(req, res, locale, outcome.status, outcome.state, outcome.retryAfterSec);
+        const to = FIXED_PATHS.thankYou[locale];
+        res.set("Cache-Control", "no-store");
+        // The notification goes out after the response; failures are retried by the sweep.
+        const id = outcome.id;
+        if (id) res.on("finish", () => void contact.deliver(id).catch((err: unknown) => logger.error({ err }, "contact notification failed")));
+        if (wantsJson(req)) res.status(200).json({ ok: true, redirect: to });
+        else res.redirect(303, to);
+      } catch (error) {
+        next(error);
+      }
+    },
+    // Body too large, too many fields or unreadable: the form again with the "Sending failed" line.
+    (error: { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
+      const status = error.status === 413 ? 413 : error.status === 400 ? 400 : 0;
+      if (!status || res.headersSent) return next(error);
+      logger.info({ event: "contact", outcome: error.type ?? "body", status }, "contact form refused");
+      sendForm(req, res, contactLocale(req.path), status, emptyState(contactLocale(req.path))).catch(next);
+    },
+  );
+
   // Server render every GET and HEAD that no earlier handler answered.
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     try {
-      let template = prodTemplate;
-      let entry = prodEntry;
-      if (vite) {
-        template = await vite.transformIndexHtml(req.originalUrl, await readFile(path.join(siteRoot, "index.html"), "utf8"));
-        entry = (await vite.ssrLoadModule("/src/entry-server.tsx")) as EntryServer;
-      }
-      const result = await entry!.render(req.originalUrl, { db, env, cookie: req.headers.cookie });
+      const { result, html } = await renderPage(req.originalUrl, req.headers.cookie);
       res.status(result.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "Content-Language": result.lang });
       if (env.indexable && result.robots.startsWith("noindex")) res.set("X-Robots-Tag", result.robots);
-      res.send(fillTemplate(template, result));
+      res.send(html);
     } catch (error) {
       if (vite && error instanceof Error) vite.ssrFixStacktrace(error);
       next(error);
@@ -232,6 +349,7 @@ async function main() {
 
   const shutdown = () => {
     logger.info("shutting down");
+    stopSweep();
     server.close(async () => {
       await vite?.close();
       await closeDb();

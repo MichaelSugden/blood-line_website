@@ -18,10 +18,11 @@
     "seed": "node \"$npm_execpath\" --filter @workspace/scripts run seed",
     "check:copy": "node \"$npm_execpath\" --filter @workspace/content run check:copy",
     "copy:catalog": "node \"$npm_execpath\" --filter @workspace/content run catalog",
-    "test": "node \"$npm_execpath\" --filter @workspace/content --filter @workspace/site run test",
+    "test": "node \"$npm_execpath\" --filter @workspace/content --filter @workspace/site --filter @workspace/mail --filter @workspace/api-server run test",
     "check:content": "node \"$npm_execpath\" --filter @workspace/content run check:content",
     "check:site": "node \"$npm_execpath\" --filter @workspace/scripts run check:site",
     "check:redirects": "node \"$npm_execpath\" --filter @workspace/scripts run check:redirects",
+    "check:contact": "node \"$npm_execpath\" --filter @workspace/scripts run check:contact",
     "design-assets": "node \"$npm_execpath\" --filter @workspace/scripts run design-assets"
   },
   "devDependencies": {

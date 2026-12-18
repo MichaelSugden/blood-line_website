@@ -23,7 +23,8 @@ export type RenderResult = {
 export async function render(url: string, rc: RenderContext): Promise<RenderResult> {
   const { pathname, search } = new URL(url, "http://localhost");
   const { status, data, head } = await loadPage(url, rc);
-  const wire = toWire(data);
+  // Visitor input is sent back as typed, never wire encoded.
+  const wire = data.template === "contact" ? { ...toWire(data), form: data.form } : toWire(data);
   const html = renderToString(
     <Router ssrPath={pathname} ssrSearch={search.slice(1)}>
       <App page={wire} />

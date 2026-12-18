@@ -418,6 +418,18 @@
   select.v2-input option { background: #121212; color: #fff; }
   .v2-form .privacy { font-size: 14px; color: var(--mute); }
   .v2-form .v2-btn { justify-self: start; }
+  /* Form errors (B5): message box above the form, line under each field, orange marks on a dark panel. */
+  .v2-alert { margin-top: 40px; padding: 24px 28px; border-radius: 16px; border: 2px solid var(--color-ember); background: rgb(240 120 47 / .08); }
+  .v2-alert:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 3px; }
+  .v2-alert h2 { font-size: 22px; line-height: 1.25; font-weight: 500; }
+  .v2-alert p { margin-top: 8px; color: rgb(255 255 255 / .82); }
+  .v2-alert h2 + p { margin-top: 8px; }
+  .v2-alert > p:first-child { margin-top: 0; }
+  .v2-alert ul { margin-top: 12px; display: grid; gap: 6px; }
+  .v2-alert ul a { color: #fbaf63; text-decoration: underline; text-underline-offset: 4px; }
+  .v2-err { font-size: 14px; font-weight: 400; color: #fbaf63; }
+  .v2-input[aria-invalid="true"] { border-color: var(--color-ember); }
+  .v2-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
   .v2-aside { display: grid; gap: 40px; }
   .v2-aside h2 { font-size: 28px; line-height: 1.15; }
   .v2-aside h3 { margin-top: 20px; font-size: 13px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #fbaf63; }

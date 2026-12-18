@@ -23,6 +23,7 @@ import {
   hreflangSet,
   siteUrls,
 } from "@workspace/content";
+import { type ContactFormState, emptyContactValues } from "@workspace/api-zod/limits";
 import type { Database } from "@workspace/db";
 import { FIXED_PATHS, type Locale } from "@workspace/i18n";
 import { crumbName } from "../components/chrome";
@@ -38,7 +39,13 @@ export type SiteEnv = {
   now?: Date;
 };
 
-export type RenderContext = { db: Database; env: SiteEnv; cookie?: string };
+export type RenderContext = {
+  db: Database;
+  env: SiteEnv;
+  cookie?: string;
+  // Contact form: token issuer for a fresh page, and the posted state when a refused post is re-rendered.
+  contact?: { token: (locale: Locale) => string; form?: ContactFormState };
+};
 
 // What the head builder needs; never sent to the client.
 export type HeadInfo = {
@@ -252,8 +259,9 @@ export async function loadPage(url: string, rc: RenderContext): Promise<Loaded> 
     case "contact": {
       const d = await loadContact(ctx);
       const selected = await serviceKeyFor(ctx, searchParams.get("service"));
+      const form: ContactFormState = rc.contact?.form ?? { values: emptyContactValues(selected ?? ""), errors: {}, formError: null, token: rc.contact?.token(locale) ?? "" };
       const group = fixedGroup("contact");
-      return build(200, { template: "contact", data: d, selected }, shell("contact", [home, { name: crumbName(global, "contact") }], null, group), base(d.seo, { type: "contact" }), group);
+      return build(200, { template: "contact", data: d, form }, shell("contact", [home, { name: crumbName(global, "contact") }], null, group), base(d.seo, { type: "contact" }), group);
     }
     case "thankYou": {
       const d = await loadThankYou(ctx);

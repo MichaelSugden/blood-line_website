@@ -19,6 +19,18 @@
     },
     {
       "path": "../lib/images"
+    },
+    {
+      "path": "../lib/i18n"
+    },
+    {
+      "path": "../lib/api-zod"
+    },
+    {
+      "path": "../lib/mail"
+    },
+    {
+      "path": "../artifacts/api-server"
     }
   ]
 }

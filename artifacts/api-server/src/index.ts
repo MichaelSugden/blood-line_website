@@ -1,5 +1,7 @@
 import express, { type Router } from "express";
 
+export * from "./contact/index";
+
 // JSON API mounted by the site server at /api (ruling R1).
 export function createApiRouter(): Router {
   const router = express.Router();
