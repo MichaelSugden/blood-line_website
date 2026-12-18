@@ -4,14 +4,17 @@
   "type": "module",
   "scripts": {
     "seed": "tsx src/seed.ts",
-    "extract": "tsx src/extract-intake.ts"
+    "extract": "tsx src/extract-intake.ts",
+    "design-assets": "tsx src/design-assets.ts",
+    "check:site": "tsx src/check-site.ts"
   },
   "dependencies": {
     "@workspace/content": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/images": "workspace:*",
     "@workspace/storage": "workspace:*",
-    "drizzle-orm": "catalog:"
+    "drizzle-orm": "catalog:",
+    "sharp": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

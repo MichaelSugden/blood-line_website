@@ -2,8 +2,12 @@ import { HTML_LANG } from "@workspace/i18n";
 import { renderToString } from "react-dom/server";
 import { Router } from "wouter";
 import { App } from "./App";
-import { buildHead } from "./head";
-import { resolvePage, type PageData } from "./routes";
+import type { PageData } from "./routes";
+import { buildHead, robotsValue } from "./server/head";
+import { loadPage, type RenderContext } from "./server/load";
+import { toWire } from "./wire";
+
+export type { RenderContext, SiteEnv } from "./server/load";
 
 export type RenderResult = {
   status: number;
@@ -11,15 +15,27 @@ export type RenderResult = {
   head: string;
   html: string;
   data: PageData;
+  // Marks placeholder values on review hosts (ruling R6).
+  review: boolean;
+  robots: string;
 };
 
-export async function render(url: string): Promise<RenderResult> {
+export async function render(url: string, rc: RenderContext): Promise<RenderResult> {
   const { pathname, search } = new URL(url, "http://localhost");
-  const page = resolvePage(pathname);
+  const { status, data, head } = await loadPage(url, rc);
+  const wire = toWire(data);
   const html = renderToString(
     <Router ssrPath={pathname} ssrSearch={search.slice(1)}>
-      <App page={page} />
+      <App page={wire} />
     </Router>,
   );
-  return { status: page.status, lang: HTML_LANG[page.locale], head: buildHead(page), html, data: page };
+  return {
+    status,
+    lang: HTML_LANG[data.locale],
+    head: buildHead(rc.env, data, head, status),
+    html,
+    data: wire,
+    review: !rc.env.indexable,
+    robots: robotsValue(rc.env, head, status),
+  };
 }

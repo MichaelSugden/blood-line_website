@@ -18,8 +18,10 @@
     "seed": "node \"$npm_execpath\" --filter @workspace/scripts run seed",
     "check:copy": "node \"$npm_execpath\" --filter @workspace/content run check:copy",
     "copy:catalog": "node \"$npm_execpath\" --filter @workspace/content run catalog",
-    "test": "node \"$npm_execpath\" --filter @workspace/content run test",
-    "check:content": "node \"$npm_execpath\" --filter @workspace/content run check:content"
+    "test": "node \"$npm_execpath\" --filter @workspace/content --filter @workspace/site run test",
+    "check:content": "node \"$npm_execpath\" --filter @workspace/content run check:content",
+    "check:site": "node \"$npm_execpath\" --filter @workspace/scripts run check:site",
+    "design-assets": "node \"$npm_execpath\" --filter @workspace/scripts run design-assets"
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",

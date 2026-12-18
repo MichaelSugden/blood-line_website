@@ -117,12 +117,18 @@ importers:
       '@workspace/api-server':
         specifier: workspace:*
         version: link:../api-server
+      '@workspace/content':
+        specifier: workspace:*
+        version: link:../../lib/content
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
       '@workspace/i18n':
         specifier: workspace:*
         version: link:../../lib/i18n
+      '@workspace/storage':
+        specifier: workspace:*
+        version: link:../../lib/storage
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1)
@@ -263,6 +269,9 @@ importers:
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1)
+      sharp:
+        specifier: 'catalog:'
+        version: 0.35.6(@types/node@22.20.8)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

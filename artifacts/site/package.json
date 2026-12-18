@@ -5,12 +5,15 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build --outDir dist/client && vite build --ssr src/entry-server.tsx --outDir dist/server && node build-server.mjs",
-    "start": "NODE_ENV=production node --enable-source-maps dist/index.mjs"
+    "start": "NODE_ENV=production node --enable-source-maps dist/index.mjs",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@workspace/api-server": "workspace:*",
+    "@workspace/content": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/i18n": "workspace:*",
+    "@workspace/storage": "workspace:*",
     "drizzle-orm": "catalog:",
     "express": "catalog:",
     "pg": "catalog:",

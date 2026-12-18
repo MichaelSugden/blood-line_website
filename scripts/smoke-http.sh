@@ -29,9 +29,9 @@ probe() {
 }
 
 probe GET / 200 "text/html" "<title>Full-service marketing, one team of specialists | Bloodline</title>"
-probe GET / 200 "text/html" '<script type="application/json" id="__DATA__">{"routeId":"home","locale":"en","status":200}</script>'
+probe GET / 200 "text/html" '<script type="application/json" id="__DATA__">{"locale":"en","path":"/","global":{'
 probe HEAD / 200 "text/html" ""
-probe GET /nl/ 200 "text/html" '<html lang="nl">'
+probe GET /nl/ 200 "text/html" '<html lang="nl"'
 probe GET /api/healthz 200 "application/json" '"status":"ok"'
 probe GET /this-page-does-not-exist/ 404 "text/html" "<h1"
 probe GET /nl/bestaat-niet/ 404 "text/html" "Pagina niet gevonden"

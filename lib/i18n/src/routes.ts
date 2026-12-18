@@ -1,8 +1,17 @@
 import { DEFAULT_LOCALE, LOCALE_PREFIX, LOCALES, type Locale } from "./locales";
 
-// Fixed page paths per locale (strategy sitemap.md). Dutch paths are added with the Dutch routes in batch B4.
+// Fixed page paths per locale (strategy sitemap.md). The Dutch paths are the proposed ones; their routes arrive in B4.
 export const FIXED_PATHS = {
   home: { en: "/", nl: "/nl/" },
+  services: { en: "/services/", nl: "/nl/diensten/" },
+  about: { en: "/about-us/", nl: "/nl/over-ons/" },
+  team: { en: "/about-us/meet-the-team/", nl: "/nl/over-ons/team/" },
+  caseStudies: { en: "/case-studies/", nl: "/nl/cases/" },
+  blog: { en: "/blog/", nl: "/nl/blog/" },
+  contact: { en: "/contact/", nl: "/nl/contact/" },
+  thankYou: { en: "/thank-you/", nl: "/nl/bedankt/" },
+  privacy: { en: "/privacy-policy/", nl: "/nl/privacybeleid/" },
+  terms: { en: "/terms-of-service/", nl: "/nl/voorwaarden/" },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type FixedPageKey = keyof typeof FIXED_PATHS;

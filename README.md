@@ -41,6 +41,14 @@ corepack pnpm db:local        # listens on 127.0.0.1:5433
 
 In `.env`: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres` and `DATABASE_POOL_MAX=4`.
 
+Site settings read from the environment:
+
+| Variable | Use |
+|-|-|
+| `SITE_URL` | Canonical origin, for example `https://bloodline.agency` (no trailing slash). Canonical, Open Graph and JSON-LD URLs use it, never the request host. Unset, the server falls back to `http://localhost:<PORT>` and logs a warning |
+| `SITE_INDEXABLE` | `true` only on production after cut-over. Anything else: `noindex, nofollow` in the robots meta and the `X-Robots-Tag` header on every response, and `[CONFIRM]` values highlighted |
+| `GTM_ID` | Google Tag Manager container (`GTM-XXXXXXX`). Unset or malformed: no tag code at all. Set: consent defaults (all denied) in the head, and the container loads only after a visitor accepts analytics cookies |
+
 | Command | What it does |
 |-|-|
 | `corepack pnpm dev` | Site server with Vite in middleware mode on http://localhost:3000 (applies migrations first) |
@@ -55,7 +63,10 @@ In `.env`: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres`
 | `corepack pnpm check:copy` | Parses the English copy (797 shipping lines) and checks every line is used and the fixed copy catalog is current |
 | `corepack pnpm copy:catalog` | Rewrites `lib/content/src/generated/fixed-copy.en.json` after a copy change |
 | `corepack pnpm check:content` | Reads every template's data from `DATABASE_URL` in both placeholder modes (needs a seeded database) |
-| `corepack pnpm test` | Unit tests for the copy parser and the rich text renderer |
+| `corepack pnpm test` | Unit tests: copy parser and rich text renderer (`lib/content`), routes, head builder, consent cookie and page data (`artifacts/site`) |
+| `corepack pnpm check:site http://localhost:3000` | Against a running site: every English URL, filters, pager and 404s (status, title, description and H1 against the copy files, main copy without JavaScript, canonical, Open Graph, JSON-LD, robots) plus the `/media/` route. The URL given must equal the server's `SITE_URL` |
+| `corepack pnpm check:site http://localhost:3000 --self-test` | Feeds 12 broken copies of the home page to the same checks; each must fail |
+| `corepack pnpm design-assets` | Rewrites the V2 decoration images and favicons in `artifacts/site/public/design/` from `assets/` (only after a design asset change) |
 
 Checks with planted failures:
 
@@ -76,13 +87,17 @@ studies, 2 posts, 11 fixed page SEO rows, 64 redirects, 35 media files. Team mem
 logos (19) are seeded as drafts: they show on the site only once consent or logo permission is recorded. Placeholders
 from the copy (`[CONFIRM: value]`) render highlighted until launch; `launchIssues()` in `lib/content` lists them.
 
+Fonts and design images: Outfit is self-hosted (`artifacts/site/public/fonts/`, variable woff2 from Fontsource 5.3.1,
+SIL Open Font License 1.1 in `OFL.txt` next to it); no request goes to Google Fonts. The V2 decorations, logo and
+favicons are in `artifacts/site/public/design/`, made from `assets/` by `design-assets`.
+
 Schema changes always go through `db:generate` and a committed migration; never `drizzle-kit push` against production.
 
 ## Layout
 
 | Folder | What it holds |
 |-|-|
-| `artifacts/site/` | Express 5 server (`server.ts`), React SSR entries, pages; mounts the API at `/api` |
+| `artifacts/site/` | Express 5 server (`server.ts`: pages, `/media/<key>`, static files, API at `/api`); `src/pages/` templates T01 to T13, `src/components/` header, footer, cookie banner and shared blocks, `src/server/` page loader and head builder, `src/styles.css` the V2 design system on Tailwind 4 |
 | `artifacts/api-server/` | JSON API router (`/api/healthz` so far) |
 | `lib/db/` | Drizzle schema, migrations, pool, migrate runner |
 | `lib/i18n/` | Locales (`en` at the root, `nl` under `/nl/`), route helpers, UI string catalogs |
