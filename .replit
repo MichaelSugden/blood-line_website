@@ -5,6 +5,10 @@ modules = ["nodejs-24", "postgresql-16"]
 # Workspace: development server (migrations applied first) against the development database.
 run = "sh scripts/replit.sh dev"
 
+[nix]
+channel = "stable-25_05"
+
+# One port only: Autoscale allows a single external port. Remove any other entry Replit adds.
 [[ports]]
 localPort = 3000
 externalPort = 80

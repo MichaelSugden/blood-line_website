@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appSecret, checkToken, clientIp, ipHash, issueToken, proxyHops, SecretConfigError, TOKEN_MAX_AGE_MS } from "../src/contact/security";
+import { appSecret, checkToken, clientIp, ipHash, issueToken, proxyCountProps, proxyHops, SecretConfigError, TOKEN_MAX_AGE_MS } from "../src/contact/security";
 
 const SECRET = "s".repeat(32);
 const T0 = 1_800_000_000_000;
@@ -26,6 +26,15 @@ test("client address: Nth entry from the right, never the first", () => {
   assert.equal(clientIp(undefined, "::ffff:127.0.0.1", 1), "127.0.0.1");
   assert.equal(clientIp("not-an-ip", "10.0.0.1", 1), "10.0.0.1");
   assert.equal(clientIp(["198.51.100.7", "2001:DB8::1"], "10.0.0.1", 1), "2001:db8::1");
+});
+
+test("LOG_PROXY_COUNT: off unless 1; then the number of entries and no address", () => {
+  for (const v of [undefined, "", "0", "true"]) assert.equal(proxyCountProps({ LOG_PROXY_COUNT: v }), undefined);
+  const count = proxyCountProps({ LOG_PROXY_COUNT: "1" })!;
+  assert.deepEqual(count(undefined), { forwardedEntries: 0 });
+  assert.deepEqual(count("203.0.113.9"), { forwardedEntries: 1 });
+  assert.deepEqual(count("198.51.100.7, 198.51.100.8,, 203.0.113.9"), { forwardedEntries: 3 });
+  assert.deepEqual(count(["198.51.100.7", "2001:db8::1, 203.0.113.9"]), { forwardedEntries: 3 });
 });
 
 test("IP hash is keyed and never the address", () => {

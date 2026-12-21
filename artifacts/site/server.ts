@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ContactFormState } from "@workspace/api-zod";
-import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, loadSession, proxyHops, readCookie, SESSION_COOKIE } from "@workspace/api-server";
+import { appSecret, clientIp, type ContactLocale, createApiRouter, createContactService, loadSession, proxyCountProps, proxyHops, readCookie, SESSION_COOKIE } from "@workspace/api-server";
 import compression from "compression";
 import { fixedCopy, isSafeLocation, loadServices, needsHostFix, redirectDecision, siteUrls } from "@workspace/content";
 import { closeDb, getDb, getPool, loadRootEnv, runMigrations, schema, withDedicatedDb } from "@workspace/db";
@@ -18,7 +19,8 @@ import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import type { ViteDevServer } from "vite";
 import type { RenderContext, RenderResult, SiteEnv } from "./src/entry-server";
-import { ADMIN_CSP, adminDevCsp, adminHtmlHeaders, allowedOrigins } from "./src/server/admin";
+import { ADMIN_CSP, adminHtmlHeaders, allowedOrigins, isAdminPath, replitHosts } from "./src/server/admin";
+import { devSockets, isVitePath, mountDevAdmin, mountDevSite, previewAncestors } from "./src/server/dev";
 import type { Lead } from "./src/server/head";
 import { firstUse, LEAD_COOKIE, leadCookieValue, readLead } from "./src/server/lead";
 import { robotsTxt, SITEMAP_FILES, sitemapFor, sitemapIndex } from "./src/server/machine";
@@ -32,7 +34,6 @@ const siteRoot = isProd ? path.resolve(import.meta.dirname, "..") : import.meta.
 const clientDir = path.join(siteRoot, "dist/client");
 // The admin app package, found through its name so the bundled server finds it too.
 const adminRoot = path.dirname(createRequire(import.meta.url).resolve("@workspace/admin/package.json"));
-const ADMIN_HMR_PORT = Number(process.env.ADMIN_HMR_PORT ?? 24679);
 const port = Number(process.env.PORT ?? 3000);
 // All interfaces by default: Replit forwards to the port only when it is not bound to localhost.
 const host = process.env.HOST?.trim() || "0.0.0.0";
@@ -136,8 +137,14 @@ async function main() {
   const stopSweep = contact.startSweep();
 
   const app = express();
+  const server = createHttpServer(app);
+  // Development only: Vite's hosts and sockets, and the Replit Preview pane (REPLIT_DEV_DOMAIN).
+  const devHosts = isProd ? [] : replitHosts(process.env);
+  const dev = { siteRoot, adminRoot, port, hosts: devHosts, server };
+  const devCsp = isProd ? undefined : { sockets: devSockets(port, devHosts), ancestors: previewAncestors(process.env) };
   app.disable("x-powered-by");
-  app.use(pinoHttp({ logger }));
+  const proxyCount = proxyCountProps(process.env);
+  app.use(pinoHttp({ logger, ...(proxyCount ? { customProps: (req) => proxyCount(req.headers["x-forwarded-for"]) } : {}) }));
   // Public pages and the admin's built files are compressed; the API, admin pages and media files are not (no secrets
   // next to reflected input).
   const compressible = (p: string) => /^\/admin\/assets\//.test(p) || !/^\/(?:api|admin|media)(?:\/|$)/.test(p);
@@ -174,6 +181,7 @@ async function main() {
   // row, code rule, canonical form.
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
+    if (!isProd && isVitePath(req.path)) return next();
     try {
       const raw = req.originalUrl;
       const q = raw.indexOf("?");
@@ -277,7 +285,6 @@ async function main() {
 
   // Admin app (B6 part B): the built files in production, Vite middleware in development. Every /admin page answers
   // the app's HTML, never cached, never indexed, with its own CSP.
-  const isAdminPath = (p: string) => /^\/admin(?:\/|$)/.test(p);
   let adminVite: ViteDevServer | undefined;
   if (isProd) {
     const adminDist = path.join(adminRoot, "dist");
@@ -290,23 +297,7 @@ async function main() {
       res.status(200).set(adminHtmlHeaders(ADMIN_CSP)).send(adminHtml);
     });
   } else {
-    const { createServer } = await import("vite");
-    const devAdmin = await createServer({
-      root: adminRoot,
-      configFile: path.join(adminRoot, "vite.config.ts"),
-      server: { middlewareMode: true, hmr: { port: ADMIN_HMR_PORT } },
-      appType: "custom",
-    });
-    adminVite = devAdmin;
-    app.use((req: Request, res: Response, next: NextFunction) => (isAdminPath(req.path) ? devAdmin.middlewares(req, res, next) : next()));
-    app.get(["/admin", "/admin/*rest"], async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const html = await devAdmin.transformIndexHtml(req.originalUrl, await readFile(path.join(adminRoot, "index.html"), "utf8"));
-        res.status(200).set(adminHtmlHeaders(adminDevCsp(html, ADMIN_HMR_PORT))).send(html);
-      } catch (error) {
-        next(error);
-      }
-    });
+    adminVite = await mountDevAdmin(app, dev);
   }
 
   let vite: ViteDevServer | undefined;
@@ -325,18 +316,18 @@ async function main() {
     app.use("/fonts", express.static(path.join(clientDir, "fonts"), { index: false, redirect: false, immutable: true, maxAge: "1y" }));
     app.use("/design", express.static(path.join(clientDir, "design"), { index: false, redirect: false, maxAge: "1d" }));
   } else {
-    const { createServer } = await import("vite");
-    vite = await createServer({ root: siteRoot, server: { middlewareMode: true }, appType: "custom" });
-    const siteVite = vite;
-    app.use((req: Request, res: Response, next: NextFunction) => (isAdminPath(req.path) ? next() : siteVite.middlewares(req, res, next)));
+    vite = await mountDevSite(app, dev);
   }
 
   const issueToken = (locale: Locale) => contact.token(locale);
 
   // Page CSP: GTM hosts only where the container may load (indexable production with an id, never in preview).
   const gtmAllowed = (preview: boolean) => env.indexable && Boolean(env.gtmId) && !preview;
-  const pageCsp = (res: Response, nonce: string, preview: boolean) =>
-    res.set("Content-Security-Policy", siteCsp({ nonce, gtm: gtmAllowed(preview), dev: vite ? {} : undefined }));
+  const pageCsp = (res: Response, nonce: string, preview: boolean) => {
+    res.set("Content-Security-Policy", siteCsp({ nonce, gtm: gtmAllowed(preview), dev: devCsp }));
+    // The Replit Preview pane frames pages in development; frame-ancestors names who may.
+    if (devCsp?.ancestors) res.removeHeader("X-Frame-Options");
+  };
 
   // Server render of one URL; `form` re-renders the contact page with a refused post's values and errors.
   async function renderPage(url: string, cookie: string | undefined, form?: ContactFormState, preview = false, lead: Lead | null = null) {
@@ -457,14 +448,19 @@ async function main() {
     if (!res.headersSent) res.status(500).type("text/plain").send("Internal server error");
   });
 
-  const server = app.listen(port, host, () => logger.info({ host, port, mode: isProd ? "production" : "development" }, "site listening"));
+  server.listen(port, host, () => logger.info({ host, port, mode: isProd ? "production" : "development" }, "site listening"));
 
-  const shutdown = () => {
+  const shutdown = async () => {
     logger.info("shutting down");
     stopSweep();
+    // Browser hot reload sockets sit on this server and would hold it open, so development never waits for them.
+    if (!isProd) {
+      setTimeout(() => process.exit(0), 3000);
+      await Promise.allSettled([vite?.close(), adminVite?.close()]);
+      await closeDb();
+      process.exit(0);
+    }
     server.close(async () => {
-      await vite?.close();
-      await adminVite?.close();
       await closeDb();
       process.exit(0);
     });

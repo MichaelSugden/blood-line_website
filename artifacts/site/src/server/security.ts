@@ -18,16 +18,17 @@ const sha256 = (s: string) => `'sha256-${createHash("sha256").update(s).digest("
 // The <noscript> style that hides the banner without scripts.
 export const NOSCRIPT_STYLE_HASH = sha256(NOSCRIPT_CSS);
 
-export type CspOptions = { nonce: string; gtm: boolean; dev?: { hmrPort?: number } };
+// dev: hot reload sockets, and the pages that may frame the site in the Replit workspace. Never set in production.
+export type CspOptions = { nonce: string; gtm: boolean; dev?: { sockets: string[]; ancestors?: string[] } };
 
 export function siteCsp(o: CspOptions): string {
   const script = ["'self'", `'nonce-${o.nonce}'`, ...(o.gtm ? GTM_SCRIPT : [])];
   const style = ["'self'", NOSCRIPT_STYLE_HASH];
   const connect = ["'self'", ...(o.gtm ? GTM_CONNECT : [])];
-  // Development only: Vite injects styles and talks to its HMR socket.
+  // Development only: Vite injects styles and talks to its hot reload socket.
   if (o.dev) {
     style.push("'unsafe-inline'");
-    connect.push("ws://localhost:*", "ws://127.0.0.1:*");
+    connect.push(...o.dev.sockets);
   }
   return [
     "default-src 'self'",
@@ -40,7 +41,7 @@ export function siteCsp(o: CspOptions): string {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${o.dev?.ancestors?.join(" ") ?? "'none'"}`,
   ].join("; ");
 }
 

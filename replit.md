@@ -10,7 +10,13 @@ full set-up and first publish in order. This file holds the rules that keep the 
 - `.replit` runs `sh scripts/replit.sh dev` in the workspace and, for the Autoscale deployment, `sh scripts/replit.sh
   build` then `sh scripts/replit.sh start`. The script runs pnpm through Corepack at the version pinned in
   `package.json`.
-- The server listens on `PORT` (default 3000) on all interfaces (`HOST`, default `0.0.0.0`).
+- The server listens on `PORT` (default 3000) on all interfaces (`HOST`, default `0.0.0.0`). Hot reload uses the same
+  port in development, so `.replit` needs one `[[ports]]` entry only; remove any other, Autoscale allows a single
+  external port.
+- The import resets `modules` in `.replit`. Restore it with `git checkout .replit`, then restart the workspace with
+  `kill 1` (README, "Run on Replit", step 1).
+- `.npmrc` keeps Replit's own pnpm from switching versions, which made it start itself without end. Do not remove it.
+- The Preview pane shows the public pages. The admin refuses to be framed: open `/admin/` in its own browser tab.
 - PostgreSQL through `DATABASE_URL` (set by Replit: the development database in the workspace, the production database
   in the published app). Media through Replit App Storage on a deployment (`prod/` keys), the local `.data/media/`
   folder elsewhere unless `STORAGE_BACKEND=replit`.
@@ -32,10 +38,23 @@ full set-up and first publish in order. This file holds the rules that keep the 
 
 ## Scaling
 
-- Publish the first version with a single instance (Autoscale, largest number of machines set to 1; the setting name
-  is unverified, check it in the Publish pane). Migrations and the seed on empty take a database lock so that two
-  instances starting at once wait for each other; that lock is unproved on Replit until spike S15 passes (README,
-  "Unverified until the spikes"). Allow more machines only after it passes.
+- Publish the first version with a single instance: Publishing, Advanced settings, Resource usage, Edit, maximum 1
+  (the page showed "3 max" on 2026-12-21). Migrations and the seed on empty take a database lock so that two instances
+  starting at once wait for each other. The lock itself worked on Replit's development database on 2026-12-21; two
+  instances starting together are not tested yet (README, "Unverified until the spikes", S15). Allow more machines
+  only after that.
+
+## Before the first publish
+
+- **Deployment geography** (Advanced settings) defaults to North America and is locked at the first publish, together
+  with the production database and Object Storage; changing it later needs a remix of the app. Set **Europe (EU)** first
+  (decided 2026-12-21).
+- Seed the development database first: a production database is only created when the development database holds data.
+- Turn "Enable analytics" off (on by default): visitor statistics on this site run only after consent. Leave the
+  feedback widget and the "Made with Replit" badge off.
+- The first publish uses Invite only access. The `curl` spikes (S2 to S6) and `check:launch` with a URL wait until
+  access is Public.
+- The deployment secret `SESSION_SECRET` was already present; the site does not use it.
 
 ## Content
 

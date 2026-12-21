@@ -58,15 +58,23 @@ const plainIp = (s: string) => {
   return isIP(v) ? v.toLowerCase() : null;
 };
 
+// Entries of X-Forwarded-For, left to right.
+const forwardedList = (header: string | string[] | undefined) =>
+  (Array.isArray(header) ? header.join(",") : (header ?? ""))
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+// Spike S5: how many entries a request carried, never the entries. Only with LOG_PROXY_COUNT=1.
+export const proxyCountProps = (env: NodeJS.ProcessEnv) =>
+  env.LOG_PROXY_COUNT === "1" ? (header: string | string[] | undefined) => ({ forwardedEntries: forwardedList(header).length }) : undefined;
+
 // Client address: the Nth X-Forwarded-For entry from the right (N = hops), never the first one; with fewer entries
 // than hops, or hops 0, the socket address.
 export function clientIp(forwardedFor: string | string[] | undefined, socketAddress: string | undefined, hops: number): string | null {
   const socket = socketAddress ? plainIp(socketAddress) : null;
   if (hops === 0 || !forwardedFor) return socket;
-  const entries = (Array.isArray(forwardedFor) ? forwardedFor.join(",") : forwardedFor)
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const entries = forwardedList(forwardedFor);
   if (entries.length < hops) return socket;
   return plainIp(entries[entries.length - hops]!) ?? socket;
 }
