@@ -363,14 +363,12 @@ framable: open `/admin/` in its own browser tab.
    ```
 
    Wait for `PASS | seed`, publish again, and check `/`, `/nl/` and `/api/healthz` on the published address.
-7. **First Admin.** Copy the production connection string from the Database tool (Production, Settings) and run, in
-   the workspace Shell, without putting the string in the shell history:
+7. **First Admin.** Copy the production connection string from the Database tool (Production Database, Settings). Open a
+   new Shell tab, paste this single line and press Enter. It asks for the connection string (hidden), then for the
+   email and the password, and ends with `PASS | admin:create`:
 
    ```sh
-   export COREPACK_DEFAULT_TO_LATEST=0
-   read -rs DATABASE_URL && export DATABASE_URL     # paste the production connection string, then Enter
-   corepack pnpm admin:create --skip-migrations     # asks for email and password; schema stays with the server
-   unset DATABASE_URL
+   read -rsp 'Paste the production connection string, then Enter: ' PROD; echo; case "$PROD" in ''|"$DATABASE_URL") echo 'STOPPED: empty, or the development database';; postgres*) DATABASE_URL="$PROD" COREPACK_DEFAULT_TO_LATEST=0 corepack pnpm admin:create --skip-migrations;; *) echo 'STOPPED: not a connection string';; esac; unset PROD
    ```
 
    Then sign in at `https://<app>.replit.app/admin/`, set Contact form recipients under Settings (notifications go
