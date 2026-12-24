@@ -272,8 +272,8 @@ The repository is imported into Replit from GitHub. `.replit` and `replit.md` ar
 Replit facts below were read in Replit's documentation on 2026-12-18 (https://docs.replit.com/replit-app/configuration,
 https://docs.replit.com/replit-workspace/ports.md, https://docs.replit.com/help/networking-and-app-errors.md,
 https://docs.replit.com/features/data-and-storage/development-and-production.md). The import, the
-workspace build and the development database were tested on Replit on 2026-12-21; nothing has been published yet. The
-table at the end lists what stays unverified until the spikes and how to check each one.
+workspace build and the development database were tested on Replit on 2026-12-21; the first private publish went live on
+2026-12-24. The table at the end lists what stays unverified until the spikes and how to check each one.
 
 What `.replit` sets:
 
@@ -284,6 +284,7 @@ What `.replit` sets:
 | `run` (workspace) | `sh scripts/replit.sh dev`: install with the pinned pnpm, then the development server | docs: `run` is a string or an array |
 | `[[ports]]` | `localPort = 3000`, `externalPort = 80` | docs example; Autoscale exposes a single port, never bound to localhost. Remove any other `[[ports]]` entry: the development server listens on this port only |
 | `[deployment]` | `deploymentTarget = "autoscale"`, `build = "sh scripts/replit.sh build"`, `run = "sh scripts/replit.sh start"` | docs: targets `autoscale`, `vm`, `static`, `scheduled` |
+| `[objectStorage]` | `defaultBucketID` | Written by Replit when the bucket was made on 2026-12-22. Keep it: without it the app has no default bucket |
 | `[deployment.database]` | `replitManagedMigrations = false` | docs: "If `false`, Publish doesn't change your Replit-managed production database's schema or copy development data to it." |
 
 `scripts/replit.sh` exports `COREPACK_DEFAULT_TO_LATEST=0` and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0` and runs
@@ -318,9 +319,11 @@ framable: open `/admin/` in its own browser tab.
 2. **Database.** Open the Database tool. Every Replit app includes a development database; Replit sets
    `DATABASE_URL` for the workspace. Do not add a `DATABASE_URL` secret yourself: the published app gets its own
    `DATABASE_URL` for the production database from Replit.
-3. **App Storage.** Open the Object Storage tool and create a bucket. Without `REPLIT_BUCKET_ID` the client uses the
-   app's default bucket; set it only to pick another bucket. Media keys start with `dev/` in the workspace and `prod/`
-   in the published app.
+3. **App Storage.** On a new app, create the bucket only after the deployment geography is fixed (step 6): a bucket made
+   earlier sits in the workspace's region and locks the publish to it. The app's bucket is `bloodline-media-eu`; Replit
+   writes its id to `.replit` as `defaultBucketID`. Without `REPLIT_BUCKET_ID` the client uses that default bucket; set it
+   only to pick another one. The workspace and the published app share the bucket: media keys start with `dev/` in the
+   workspace and `prod/` in the published app.
 4. **Secrets** (Tools, Secrets). Set each variable below in the workspace; the published app's values are under
    Publishing, Adjust settings, Production app secrets. Generate `APP_SECRET` with `openssl rand -hex 32` in the Shell
    (64 hex characters; at least 32 characters are required) and use a different value from any local `.env`.
@@ -344,12 +347,22 @@ framable: open `/admin/` in its own browser tab.
    - **Create production database**: offered only when the development database holds data, so finish step 5 first.
    - **Secrets**: a deployment secret `SESSION_SECRET` was already present. The site does not use it.
 
-   In the production secrets set `SEED_ON_EMPTY=1`, `SITE_URL` to the
-   `https://<app>.replit.app` address Replit shows, `SITE_INDEXABLE=false`, `APP_SECRET`, `TRUST_PROXY_HOPS` and the
-   mail settings. **If the Publish flow offers to apply schema changes to the production database or to copy
-   development data, decline** (see `replit.md`). On start the server applies the migrations, finds the content tables
-   empty, seeds them once (media to App Storage under `prod/`) and logs `content seeded into the empty database`.
-   Check `/`, `/nl/` and `/api/healthz` on the published address, then remove `SEED_ON_EMPTY` and publish again.
+   In the production secrets set `SITE_URL` to the `https://<app>.replit.app` address Replit shows,
+   `SITE_INDEXABLE=false`, `TRUST_PROXY_HOPS` and the mail settings. `APP_SECRET` comes from Tools, Secrets. Set everything
+   and publish in one visit: unpublished settings are lost when the page is left. **If the Publish flow offers to apply
+   schema changes to the production database or to copy development data, decline** (see `replit.md`).
+
+   Do not use `SEED_ON_EMPTY=1` on Replit: the seed takes longer than the 55 seconds or so Replit waits for the port
+   (measured 2026-12-22). A first publish on an empty database creates the database and applies the migrations, but may
+   be marked as failed because `/` answers 500 until content exists. Then seed from the workspace Shell. The command asks
+   for the production connection string (Database tool, Production Database, Settings), hides it, and stops unless that
+   database is empty:
+
+   ```sh
+   read -rsp 'Paste the production connection string, then Enter: ' PROD; echo; if [ "$(psql "$PROD" -Atc 'select count(*) from services')" = 0 ]; then DATABASE_URL="$PROD" STORAGE_BACKEND=replit COREPACK_DEFAULT_TO_LATEST=0 corepack pnpm seed --target prod --skip-migrations; else echo 'STOPPED: not the empty production database'; fi; unset PROD
+   ```
+
+   Wait for `PASS | seed`, publish again, and check `/`, `/nl/` and `/api/healthz` on the published address.
 7. **First Admin.** Copy the production connection string from the Database tool (Production, Settings) and run, in
    the workspace Shell, without putting the string in the shell history:
 
@@ -381,7 +394,7 @@ framable: open `/admin/` in its own browser tab.
 | `HOST` | Optional | Bind address, default `0.0.0.0` |
 | `LOG_LEVEL` | Optional | pino level, default `info` |
 | `SKIP_MIGRATIONS` | Never | Start-up migrations are the only path that changes the production schema |
-| `SEED_ON_EMPTY` | First publish only | `1` seeds once when every content table is empty; remove after the first start |
+| `SEED_ON_EMPTY` | Leave unset on Replit | `1` seeds once when every content table is empty; too slow for Replit's start-up limit, seed from the Shell instead (step 6) |
 | `APP_SECRET` | **Required** | `openssl rand -hex 32`; the server refuses to start in production without 32 characters or more |
 | `TRUST_PROXY_HOPS` | **Required value check** | Default 1; set from spike S5 (how many proxies Replit adds to `X-Forwarded-For`) |
 | `LOG_PROXY_COUNT` | Only during spike S5 | `1` adds `forwardedEntries` to each request line in the log: the number of `X-Forwarded-For` entries, never an address. Remove it after the check |
@@ -402,25 +415,26 @@ framable: open `/admin/` in its own browser tab.
 ### Unverified until the spikes
 
 Stack-decision section 10 lists spikes S1 to S9 (the S2 and S3 fallbacks are already built: one process serves the
-site, the API and the admin). S10 to S15 are added by this hand-off.
+site, the API and the admin). S10 to S16 are added by this hand-off.
 
 | # | Unverified | How to check on Replit | If it fails |
 |-|-|-|-|
 | S1 | **Passed 2026-12-21** (Node v24.24.0, psql 16.16, build exit 0 in 12 s with the committed `modules`). `nodejs-24` and `postgresql-16` module names; Corepack and the sha512 pin on Replit's Node 24 | After import and step 1, `node -v` shows v24, and `sh scripts/replit.sh build` in the Shell ends with the build line `build-server: dist/index.mjs written` | Use the module Replit offers for Node 24 (or `nodejs-22`); without Corepack, use Replit's pnpm 10 |
-| S2 | The deployment serves server rendered HTML from the single process | `curl -s https://<app>.replit.app/ \| grep -c '<h1'` is 1, and the page title and JSON-LD are in the HTML | Check the deployment logs for the run command |
-| S3 | `/admin/`, `/` and `/api/healthz` from the same process behind Replit's router | `curl -sI` each: 200; `/api/healthz` answers `{"status":"ok"}` | Check `[[ports]]` holds a single entry on 3000 |
+| S2 | **Passed in part 2026-12-24** (signed-in browser, private site: 48 pages answer 200 with one H1 each). The deployment serves server rendered HTML from the single process | `curl -s https://<app>.replit.app/ \| grep -c '<h1'` is 1, and the page title and JSON-LD are in the HTML | Check the deployment logs for the run command |
+| S3 | **Passed 2026-12-24** (signed-in browser). `/admin/`, `/` and `/api/healthz` from the same process behind Replit's router | `curl -sI` each: 200; `/api/healthz` answers `{"status":"ok"}` | Check `[[ports]]` holds a single entry on 3000 |
 | S4 | Headers pass through Replit's proxy | `curl -sI https://<app>.replit.app/agency/aspen-digital/` (one 301 with `Location: .../about-us/#aspen-digital`), `curl -sI .../` (`Cache-Control`, `X-Robots-Tag: noindex, nofollow` while not indexable), the sign-in answer's `Set-Cookie: __Host-bl_session` | Adjust the header strategy before cut-over |
-| S5 | How many proxies append to `X-Forwarded-For` | See "Spike S5" below the table | Rate limit per session and per form token only |
+| S5 | **Measured 2026-12-24 on the private site: 4 (B = A + 2, twice). Repeat with Public access before setting `TRUST_PROXY_HOPS`**, the sign-in layer may add entries. How many proxies append to `X-Forwarded-For` | See "Spike S5" below the table | Rate limit per session and per form token only |
 | S6 | Cold start after 20 minutes idle, and connections per instance | `curl -w '%{time_starttransfer}'` on `/` after 20 idle minutes: under 3 s; Database tool Monitoring shows the connection count under load | Reserved VM deployment; lower `DATABASE_POOL_MAX` |
-| S7 | App Storage from the published app; whether the bucket is shared with the workspace | After the first publish, open an image URL from a page (`/media/prod/media/...`, 200); list the bucket in the Object Storage tool and check the `prod/` keys | Adjust the environment prefix guard (`lib/storage`) |
+| S7 | **Passed 2026-12-24** (122 `/media/` files answer 200; the bucket is shared with the workspace). App Storage from the published app; whether the bucket is shared with the workspace | After the first publish, open an image URL from a page (`/media/prod/media/...`, 200); list the bucket in the Object Storage tool and check the `prod/` keys | Adjust the environment prefix guard (`lib/storage`) |
 | S8 | Request body limit for a 20 MB upload | Upload a 19 MB image in the admin media library | Lower the limit or upload straight to App Storage with a signed URL |
 | S9 | Outbound HTTPS to the mail provider | Send the contact form on the published app with `RESEND_API_KEY` set; the provider's log shows one accepted message to a project-owned test inbox | Use Replit's connector for the provider |
-| S10 | `replitManagedMigrations = false` is honoured, and Replit still creates the production database with it set | First publish: no schema review in the Publish pane, the server log shows `database migrations applied` with `applied: 3` and then `content seeded into the empty database` | Remove the line, decline the review in the Publish pane; the start-up baseline accepts tables made by Replit only when they match the migrations exactly |
-| S11 | The first start, including the seed on empty (about 40 s locally, longer with App Storage), fits the time Replit waits for the port | The first published start reaches `site listening` and the address answers | Publish once without `SEED_ON_EMPTY`, then run `corepack pnpm seed --target prod --skip-migrations` from the Shell with the production `DATABASE_URL` read as in step 7 and `STORAGE_BACKEND=replit` |
+| S10 | **Passed 2026-12-22** (`applied: 3`, no schema review). `replitManagedMigrations = false` is honoured, and Replit still creates the production database with it set | First publish: no schema review in the Publish pane, the server log shows `database migrations applied` with `applied: 3` and then `content seeded into the empty database` | Remove the line, decline the review in the Publish pane; the start-up baseline accepts tables made by Replit only when they match the migrations exactly |
+| S11 | **Failed 2026-12-22** (port not open after about 55 s); the Shell seed in step 6 replaces it. The first start, including the seed on empty (about 40 s locally, longer with App Storage), fits the time Replit waits for the port | The first published start reaches `site listening` and the address answers | Publish once without `SEED_ON_EMPTY`, then run `corepack pnpm seed --target prod --skip-migrations` from the Shell with the production `DATABASE_URL` read as in step 7 and `STORAGE_BACKEND=replit` |
 | S12 | Corepack's pnpm download from the build step is still cached when the deployment runs `start` | Deployment log of a cold start: no pnpm download lines before `site listening` | Set the deployment `run` to `node --enable-source-maps artifacts/site/dist/index.mjs` with `NODE_ENV=production` (what `pnpm start` runs) |
-| S13 | The production database accepts connections from the workspace Shell | Step 7 connects | Create the first Admin from a one-off publish with a temporary start-up script |
-| S14 | Replit sets `PORT` to the `localPort` (3000) in the deployment | Deployment log line `site listening` shows the port | Set `localPort` to the logged port |
+| S13 | **Passed 2026-12-24** (production seed run from the Shell). The production database accepts connections from the workspace Shell | Step 7 connects | Create the first Admin from a one-off publish with a temporary start-up script |
+| S14 | **Passed 2026-12-24** (port 3000, listening about 1 s after the start). Replit sets `PORT` to the `localPort` (3000) in the deployment | Deployment log line `site listening` shows the port | Set `localPort` to the logged port |
 | S15 | **Lock passed 2026-12-21** (PostgreSQL 16.10 development database: the second connection gets `f` while the lock is held, `t` after release). Still open: two instances starting together. Advisory locks serialise two instances starting at once (migrations and the seed on empty); the local PGlite database shares one session across connections, so it cannot show this. The machine cap is under Publishing, Advanced settings, Resource usage, Edit (the page showed "3 max" on 2026-12-21; the edit dialog itself was not opened) | Two Shell tabs on the development database: `psql "$DATABASE_URL" -c 'select pg_advisory_lock(42), pg_sleep(30)'` in one, `psql "$DATABASE_URL" -c 'select pg_try_advisory_lock(42)'` in the other answers `f` | Keep the deployment at one machine (step 6) |
+| S16 | Background work while Autoscale is idle | 2026-12-24: the contact mail sweep lost its database connection while the app was idle (`contact notification sweep failed`, one time). Before launch, send the contact form with the real mail provider, leave the site idle, and check that the notification arrives and a failed one is retried | Reserved VM deployment |
 
 #### Spike S5: how many proxies
 

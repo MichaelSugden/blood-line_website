@@ -21,3 +21,6 @@ run = "sh scripts/replit.sh start"
 # Schema changes reach production only through the migrations the server applies at start-up.
 [deployment.database]
 replitManagedMigrations = false
+
+[objectStorage]
+defaultBucketID = "replit-objstore-6d2732af-bbcf-4f0f-be78-75306b9b7cc3"

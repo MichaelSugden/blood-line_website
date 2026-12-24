@@ -19,7 +19,8 @@ full set-up and first publish in order. This file holds the rules that keep the 
 - The Preview pane shows the public pages. The admin refuses to be framed: open `/admin/` in its own browser tab.
 - PostgreSQL through `DATABASE_URL` (set by Replit: the development database in the workspace, the production database
   in the published app). Media through Replit App Storage on a deployment (`prod/` keys), the local `.data/media/`
-  folder elsewhere unless `STORAGE_BACKEND=replit`.
+  folder elsewhere unless `STORAGE_BACKEND=replit`. `.replit` names the bucket (`defaultBucketID`); keep that line.
+- The health address is `/api/healthz`.
 
 ## Database schema: one path only
 
@@ -46,9 +47,11 @@ full set-up and first publish in order. This file holds the rules that keep the 
 
 ## Before the first publish
 
+Published privately on 2026-12-24 in Europe (EU). These points apply to a new app or a remix.
+
 - **Deployment geography** (Advanced settings) defaults to North America and is locked at the first publish, together
   with the production database and Object Storage; changing it later needs a remix of the app. Set **Europe (EU)** first
-  (decided 2026-12-21).
+  (decided 2026-12-21), and create the Object Storage bucket only after that: an earlier bucket locks the region.
 - Seed the development database first: a production database is only created when the development database holds data.
 - Turn "Enable analytics" off (on by default): visitor statistics on this site run only after consent. Leave the
   feedback widget and the "Made with Replit" badge off.
@@ -58,8 +61,8 @@ full set-up and first publish in order. This file holds the rules that keep the 
 
 ## Content
 
-- `SEED_ON_EMPTY=1` seeds the content once at start-up when every content table is empty (first publish). Remove it
-  after the first successful start; with content present it is skipped anyway.
+- Leave `SEED_ON_EMPTY` unset on Replit: the seed takes longer than Replit waits for the port. Seed an empty production
+  database from the Shell (README, "Run on Replit", step 6).
 - Admin edits are never overwritten by a later seed (rows edited in the admin are kept, redirects are insert-only).
 - `corepack pnpm check:launch` lists what still blocks launch (placeholders, alt text, missing languages, legal text,
   mail and secrets); `--production` with the live URL adds the crawl checks. It only reads.
