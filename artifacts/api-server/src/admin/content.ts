@@ -1,4 +1,10 @@
 import {
+  BULK_DATE_FIELDS,
+  BULK_HOME_TYPES,
+  type BulkItemResult,
+  bulkBody,
+  bulkDateBody,
+  bulkHomeBody,
   LOCALE_KEYS,
   listQuery,
   orderBody,
@@ -18,7 +24,7 @@ import type { Request } from "express";
 import { z } from "zod/v4";
 import { audit } from "../audit";
 import type { ApiDeps } from "../deps";
-import { ApiError, handle, idParam, issueFields, notFound, parse } from "../http";
+import { ApiError, handle, idParam, issueFields, notFound, parse, toApiError } from "../http";
 import type { AddRoute } from "../routes";
 import { REF_TABLES, type RefTable, type Table, type TypeDef, TYPES } from "./content-types";
 
@@ -447,6 +453,45 @@ export function registerContentRoutes(add: AddRoute, deps: ApiDeps) {
       }),
     );
 
+    // Bulk routes, before "/:id/..." so "bulk" is not read as an id. Delete and the date have their own Admin routes.
+    const bulk = (name: string, level: "editor" | "admin", act: (id: string, version: number, userId: string) => Promise<unknown>) =>
+      add(
+        "post",
+        `${base}/bulk/${name}`,
+        level,
+        handle(async (req, res) => {
+          const { items } = parse(bulkBody, req.body);
+          res.json(await eachItem(req, items, (id, version) => act(id, version, req.auth!.user.id)));
+        }),
+      );
+    bulk("publish", "editor", (id, version, userId) => publishRecord(def, id, { version }, userId));
+    bulk("unpublish", "editor", (id, version, userId) => unpublishRecord(def, id, { version }, userId));
+    bulk("archive", "editor", (id, version, userId) => archiveRecord(def, id, version, userId));
+    bulk("delete", "admin", (id, version, userId) => deleteRecord(def, id, version, userId));
+    if (BULK_HOME_TYPES.includes(def.name)) {
+      add(
+        "post",
+        `${base}/bulk/show-on-home`,
+        "editor",
+        handle(async (req, res) => {
+          const { items, showOnHome } = parse(bulkHomeBody, req.body);
+          res.json(await eachItem(req, items, (id, version) => saveField(req, def, id, version, "showOnHome", showOnHome)));
+        }),
+      );
+    }
+    const dateField = BULK_DATE_FIELDS[def.name];
+    if (dateField) {
+      add(
+        "post",
+        `${base}/bulk/confirmed-date`,
+        "admin",
+        handle(async (req, res) => {
+          const { items, date } = parse(bulkDateBody, req.body);
+          res.json(await eachItem(req, items, (id, version) => saveField(req, def, id, version, dateField, date)));
+        }),
+      );
+    }
+
     add(
       "get",
       `${base}/:id`,
@@ -494,54 +539,7 @@ export function registerContentRoutes(add: AddRoute, deps: ApiDeps) {
       "editor",
       handle(async (req, res) => {
         const id = idParam(req);
-        const input = readInput(def, req.body, true);
-        const stored = await loadRecord(db, def, id);
-        if (!stored) throw notFound();
-        if (stored.version !== input.version) throw conflict(stored);
-        checkAdminOnly(req, def, input, stored);
-        await checkRefs(db, def, input);
-        await checkSlugs(db, def, input, id);
-        if (def.name === "labels" && input.parent.key !== stored.key && (await hasBeenPublished(db, def.entity, id, stored.status))) {
-          throw new ApiError(422, "validation_failed", "a label key is fixed after the first publish", { key: "fixed_after_publish" });
-        }
-        // A published record must still pass the publish rules after the change (api-design.md 5.1).
-        const live = stored.status === "published" ? publishedLocales(stored) : [];
-        if (stored.status === "published") {
-          const next = { ...input.parent, translations: input.translations };
-          const problems = await publishProblems(db, def, next, def.tr ? live.filter((l) => input.translations[l] || !def.perLocale) : []);
-          for (const l of live) if (def.tr && !input.translations[l]) problems[l] = "published_translation_removed";
-          if (Object.keys(problems).length) throw new ApiError(422, "publish_rules_failed", "the change breaks a publish rule of this published record", problems);
-        }
-        const userId = req.auth!.user.id;
-        const createdRedirects = await db.transaction(async (tx) => {
-          const updated = await tx
-            .update(t)
-            .set({ ...parentValues(def, input.parent), version: sql`${t.version} + 1`, updatedBy: userId })
-            .where(and(eq(t.id!, id), eq(t.version!, input.version!)))
-            .returning({ id: t.id! });
-          if (!updated.length) throw conflict(await loadRecord(tx, def, id));
-          await writeTranslations(tx, def, id, input.translations);
-          await writeJoins(tx, def, id, input.parent);
-          if (def.name === "posts") await writePostRefs(tx, id, input.translations);
-          const redirects: { fromPath: string; toPath: string }[] = [];
-          if (def.item && stored.status === "published") {
-            for (const l of live) {
-              const before = stored.translations?.[l]?.slug as string | undefined;
-              const after = input.translations[l]?.slug as string | undefined;
-              if (before && after && before !== after) redirects.push(await slugRedirect(tx, def.item, l, before, after, userId));
-            }
-          }
-          const before: Row = { ...stored };
-          const after: Row = { ...stored, ...input.parent };
-          const fields = changedFields(before, after);
-          for (const l of LOCALE_KEYS) {
-            const a = (stored.translations?.[l] ?? {}) as Row;
-            const b = (input.translations[l] ?? {}) as Row;
-            for (const k of changedFields({ ...a, isPublished: undefined }, b)) fields.push(`${l}.${k}`);
-          }
-          await audit(tx, { userId, action: "update", entityType: def.entity, entityId: id, details: { fields } });
-          return redirects;
-        });
+        const createdRedirects = await saveRecord(req, def, id, readInput(def, req.body, true));
         res.json({ ...(await loadRecord(db, def, id)), ...(createdRedirects.length ? { createdRedirects } : {}) });
       }),
     );
@@ -552,15 +550,7 @@ export function registerContentRoutes(add: AddRoute, deps: ApiDeps) {
       "editor",
       handle(async (req, res) => {
         const id = idParam(req);
-        const body = parse(publishBody, req.body);
-        const rec = await loadRecord(db, def, id);
-        if (!rec) throw notFound();
-        if (rec.version !== body.version) throw conflict(rec);
-        if (body.locales && !def.perLocale) throw new ApiError(400, "validation_failed", "this type publishes every language together", { locales: "not_allowed" });
-        const locales: AdminLocale[] = !def.tr ? [] : def.perLocale ? (body.locales ?? LOCALE_KEYS.filter((l) => rec.translations?.[l])) : [...LOCALE_KEYS];
-        const problems = await publishProblems(db, def, rec, locales);
-        if (Object.keys(problems).length) throw new ApiError(422, "publish_rules_failed", "the record cannot be published yet", problems);
-        await setStatus(db, def, rec, "published", locales, req.auth!.user.id, "publish");
+        await publishRecord(def, id, parse(publishBody, req.body), req.auth!.user.id);
         res.json(await loadRecord(db, def, id));
       }),
     );
@@ -571,15 +561,7 @@ export function registerContentRoutes(add: AddRoute, deps: ApiDeps) {
       "editor",
       handle(async (req, res) => {
         const id = idParam(req);
-        const body = parse(publishBody, req.body);
-        const rec = await loadRecord(db, def, id);
-        if (!rec) throw notFound();
-        if (rec.version !== body.version) throw conflict(rec);
-        if (body.locales && !def.perLocale) throw new ApiError(400, "validation_failed", "this type unpublishes every language together", { locales: "not_allowed" });
-        const off = body.locales ?? [...LOCALE_KEYS];
-        const remaining = publishedLocales(rec).filter((l) => !off.includes(l));
-        const status = def.perLocale && remaining.length && rec.status === "published" ? "published" : "draft";
-        await setStatus(db, def, rec, status, off, req.auth!.user.id, "unpublish");
+        await unpublishRecord(def, id, parse(publishBody, req.body), req.auth!.user.id);
         res.json(await loadRecord(db, def, id));
       }),
     );
@@ -590,11 +572,7 @@ export function registerContentRoutes(add: AddRoute, deps: ApiDeps) {
       "editor",
       handle(async (req, res) => {
         const id = idParam(req);
-        const body = parse(versionBody, req.body);
-        const rec = await loadRecord(db, def, id);
-        if (!rec) throw notFound();
-        if (rec.version !== body.version) throw conflict(rec);
-        await setStatus(db, def, rec, "archived", [...LOCALE_KEYS], req.auth!.user.id, "archive");
+        await archiveRecord(def, id, parse(versionBody, req.body).version, req.auth!.user.id);
         res.json(await loadRecord(db, def, id));
       }),
     );
@@ -605,15 +583,128 @@ export function registerContentRoutes(add: AddRoute, deps: ApiDeps) {
       `${base}/:id`,
       "admin",
       handle(async (req, res) => {
-        const id = idParam(req);
-        await db.transaction(async (tx) => {
-          const gone = await tx.delete(t).where(eq(t.id!, id)).returning({ id: t.id! });
-          if (!gone.length) throw notFound();
-          await audit(tx, { userId: req.auth!.user.id, action: "delete", entityType: def.entity, entityId: id });
-        });
+        await deleteRecord(def, idParam(req), null, req.auth!.user.id);
         res.status(204).end();
       }),
     );
+  }
+
+  // The single actions; the bulk routes call the same functions for each item.
+  type Versioned = { version: number; locales?: AdminLocale[] };
+
+  async function current(def: TypeDef, id: string, version: number): Promise<ContentRecord> {
+    const rec = await loadRecord(db, def, id);
+    if (!rec) throw notFound();
+    if (rec.version !== version) throw conflict(rec);
+    return rec;
+  }
+
+  async function saveRecord(req: Request, def: TypeDef, id: string, input: Input): Promise<{ fromPath: string; toPath: string }[]> {
+    const t = def.table;
+    const stored = await loadRecord(db, def, id);
+    if (!stored) throw notFound();
+    if (stored.version !== input.version) throw conflict(stored);
+    checkAdminOnly(req, def, input, stored);
+    await checkRefs(db, def, input);
+    await checkSlugs(db, def, input, id);
+    if (def.name === "labels" && input.parent.key !== stored.key && (await hasBeenPublished(db, def.entity, id, stored.status))) {
+      throw new ApiError(422, "validation_failed", "a label key is fixed after the first publish", { key: "fixed_after_publish" });
+    }
+    // A published record must still pass the publish rules after the change (api-design.md 5.1).
+    const live = stored.status === "published" ? publishedLocales(stored) : [];
+    if (stored.status === "published") {
+      const next = { ...input.parent, translations: input.translations };
+      const problems = await publishProblems(db, def, next, def.tr ? live.filter((l) => input.translations[l] || !def.perLocale) : []);
+      for (const l of live) if (def.tr && !input.translations[l]) problems[l] = "published_translation_removed";
+      if (Object.keys(problems).length) throw new ApiError(422, "publish_rules_failed", "the change breaks a publish rule of this published record", problems);
+    }
+    const userId = req.auth!.user.id;
+    return db.transaction(async (tx) => {
+      const updated = await tx
+        .update(t)
+        .set({ ...parentValues(def, input.parent), version: sql`${t.version} + 1`, updatedBy: userId })
+        .where(and(eq(t.id!, id), eq(t.version!, input.version!)))
+        .returning({ id: t.id! });
+      if (!updated.length) throw conflict(await loadRecord(tx, def, id));
+      await writeTranslations(tx, def, id, input.translations);
+      await writeJoins(tx, def, id, input.parent);
+      if (def.name === "posts") await writePostRefs(tx, id, input.translations);
+      const redirects: { fromPath: string; toPath: string }[] = [];
+      if (def.item && stored.status === "published") {
+        for (const l of live) {
+          const before = stored.translations?.[l]?.slug as string | undefined;
+          const after = input.translations[l]?.slug as string | undefined;
+          if (before && after && before !== after) redirects.push(await slugRedirect(tx, def.item, l, before, after, userId));
+        }
+      }
+      const before: Row = { ...stored };
+      const after: Row = { ...stored, ...input.parent };
+      const fields = changedFields(before, after);
+      for (const l of LOCALE_KEYS) {
+        const a = (stored.translations?.[l] ?? {}) as Row;
+        const b = (input.translations[l] ?? {}) as Row;
+        for (const k of changedFields({ ...a, isPublished: undefined }, b)) fields.push(`${l}.${k}`);
+      }
+      await audit(tx, { userId, action: "update", entityType: def.entity, entityId: id, details: { fields } });
+      return redirects;
+    });
+  }
+
+  async function publishRecord(def: TypeDef, id: string, body: Versioned, userId: string) {
+    const rec = await current(def, id, body.version);
+    if (body.locales && !def.perLocale) throw new ApiError(400, "validation_failed", "this type publishes every language together", { locales: "not_allowed" });
+    const locales: AdminLocale[] = !def.tr ? [] : def.perLocale ? (body.locales ?? LOCALE_KEYS.filter((l) => rec.translations?.[l])) : [...LOCALE_KEYS];
+    const problems = await publishProblems(db, def, rec, locales);
+    if (Object.keys(problems).length) throw new ApiError(422, "publish_rules_failed", "the record cannot be published yet", problems);
+    await setStatus(db, def, rec, "published", locales, userId, "publish");
+  }
+
+  async function unpublishRecord(def: TypeDef, id: string, body: Versioned, userId: string) {
+    const rec = await current(def, id, body.version);
+    if (body.locales && !def.perLocale) throw new ApiError(400, "validation_failed", "this type unpublishes every language together", { locales: "not_allowed" });
+    const off = body.locales ?? [...LOCALE_KEYS];
+    const remaining = publishedLocales(rec).filter((l) => !off.includes(l));
+    const status = def.perLocale && remaining.length && rec.status === "published" ? "published" : "draft";
+    await setStatus(db, def, rec, status, off, userId, "unpublish");
+  }
+
+  async function archiveRecord(def: TypeDef, id: string, version: number, userId: string) {
+    await setStatus(db, def, await current(def, id, version), "archived", [...LOCALE_KEYS], userId, "archive");
+  }
+
+  // The bulk list sends the version it showed; the edit screen deletes without one.
+  async function deleteRecord(def: TypeDef, id: string, version: number | null, userId: string) {
+    const t = def.table;
+    await db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(t)
+        .where(version === null ? eq(t.id!, id) : and(eq(t.id!, id), eq(t.version!, version)))
+        .returning({ id: t.id! });
+      if (!gone.length) throw conflict(await loadRecord(tx, def, id));
+      await bumpContentVersion(tx);
+      await audit(tx, { userId, action: "delete", entityType: def.entity, entityId: id });
+    });
+  }
+
+  // One field changed on the stored record, saved as the edit screen saves it.
+  async function saveField(req: Request, def: TypeDef, id: string, version: number, field: string, value: unknown) {
+    const stored = await current(def, id, version);
+    await saveRecord(req, def, id, readInput(def, { ...stored, [field]: value }, true));
+  }
+
+  // One item after another, so a bulk action never holds more than one connection; a refused item does not stop the rest.
+  async function eachItem(req: Request, items: { id: string; version: number }[], act: (id: string, version: number) => Promise<unknown>): Promise<{ results: BulkItemResult[] }> {
+    const results: BulkItemResult[] = [];
+    for (const { id, version } of items) {
+      try {
+        await act(id, version);
+        results.push({ id, ok: true });
+      } catch (error) {
+        const e = toApiError(error, req);
+        results.push({ id, ok: false, error: { code: e.code, ...(e.fields ? { fields: e.fields } : {}) } });
+      }
+    }
+    return { results };
   }
 
   // publish: the given locales go live; unpublish and archive: the given locales go offline.

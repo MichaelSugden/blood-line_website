@@ -226,6 +226,28 @@ export function judgeRefused(label: string, r: Res, status: number, field: strin
   return field in fields ? [] : [`${label}: field ${field} not named (${JSON.stringify(fields).slice(0, 200)})`];
 }
 
+// A bulk answer: 200, one result per item in the order sent, the wanted items done, the others refused for the wanted
+// reason ("code" or "code:field").
+export function judgeBulk(label: string, r: { status: number; text?: string; json: Json }, sent: string[], refused: Record<string, string> = {}): string[] {
+  if (r.status !== 200) return [`${label}: status ${r.status}, want 200 (${(r.text ?? "").slice(0, 160)})`];
+  const results: Json[] = r.json?.results ?? [];
+  if (results.map((x) => x.id).join() !== sent.join()) return [`${label}: ${results.length} results for ${sent.length} items, or in another order`];
+  return results.flatMap((x) => {
+    const [code, field] = (refused[x.id] ?? "").split(":");
+    if (!code) return x.ok ? [] : [`${label}: ${x.id} refused (${JSON.stringify(x.error).slice(0, 160)})`];
+    if (x.ok) return [`${label}: ${x.id} accepted, want ${code}`];
+    if (x.error?.code !== code) return [`${label}: ${x.id} refused with ${x.error?.code}, want ${code}`];
+    return field && !(field in (x.error.fields ?? {})) ? [`${label}: ${x.id} does not name ${field}`] : [];
+  });
+}
+
+// One audit row per item for the action, and the content version moved (the public pages reload their data).
+export function judgeItemAudit(label: string, rows: string[], ids: string[], version: [before: number, after: number]): string[] {
+  const f = ids.filter((id) => rows.filter((r) => r === id).length !== 1).map((id) => `${label}: ${rows.filter((r) => r === id).length} audit rows for ${id}, want 1`);
+  if (version[1] <= version[0]) f.push(`${label}: content version stayed at ${version[1]}`);
+  return f;
+}
+
 // ---------- fixtures ----------
 
 const doc = (s: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: s }] }] });
@@ -385,13 +407,13 @@ async function run(base: string, logFile: string): Promise<Case[]> {
 
     // ---------- routes and roles ----------
     const routes = listRoutes(createApiRouter(apiDeps(base)));
-    add(`every API route is classified (${routes.length} routes)`, judgeClassified(routes, 60));
+    add(`every API route is classified (${routes.length} routes)`, judgeClassified(routes, 130));
     const admin = await login(ctx, mail("admin"), pw.admin);
     const editor = await login(ctx, mail("editor"), pw.editor);
     const anon = await sweep(ctx, routes, undefined, (r) => r.access !== "public");
-    add(`anonymous gets 401 on every non-public route (${anon.length})`, judgeSweep(anon, 401, 50));
+    add(`anonymous gets 401 on every non-public route (${anon.length})`, judgeSweep(anon, 401, 125));
     const adminOnly = await sweep(ctx, routes, editor, (r) => r.access === "admin");
-    add(`Editor gets 403 on every Admin-only route (${adminOnly.length})`, judgeSweep(adminOnly, 403, 15));
+    add(`Editor gets 403 on every Admin-only route (${adminOnly.length})`, judgeSweep(adminOnly, 403, 30));
     const editorReads = await sweep(ctx, routes, editor, (r) => r.access === "editor" && r.method === "GET" && !r.path.includes(":"));
     add(
       `Editor reaches every Editor list route (${editorReads.length})`,
@@ -990,6 +1012,136 @@ async function run(base: string, logFile: string): Promise<Case[]> {
       add("media in use cannot be deleted (409 with the users)", [...judgeStatus("delete used", used, 409), ...((used.json?.usedBy ?? []).length ? [] : ["no usedBy list"])]);
     }
 
+    // ---------- bulk actions ----------
+    {
+      const versionOf = (it: Json) => ({ id: it.id as string, version: it.version as number });
+      const make = async (type: string, body: Json, cookie = admin) => {
+        const c = await write(ctx, "POST", `/api/admin/${type}`, { cookie, json: body });
+        if (c.json?.id) created.items.push({ type, id: c.json.id });
+        if (c.status !== 201) throw new Error(`bulk fixture ${type}: ${c.status} ${c.text.slice(0, 200)}`);
+        return c.json;
+      };
+      const bulk = (type: string, action: string, cookie: string, json: Json) => write(ctx, "POST", `/api/admin/${type}/bulk/${action}`, { cookie, json }, `bulk ${type} ${action}`);
+      const read = async (type: string, id: string) => (await call(base, "GET", `/api/admin/${type}/${id}`, { cookie: admin })).json;
+      const contentVersion = async () => (await db.select({ v: schema.siteSettings.contentVersion }).from(schema.siteSettings).where(eq(schema.siteSettings.id, 1)))[0]?.v ?? 0;
+      const audited = async (action: string, ids: string[]) =>
+        (await db.select({ id: schema.auditLog.entityId }).from(schema.auditLog).where(and(eq(schema.auditLog.action, action as "publish"), inArray(schema.auditLog.entityId, ids)))).map((r) => String(r.id));
+
+      const f: string[] = [];
+      for (const t of types) {
+        const items: Json[] = [];
+        for (const m of ["Qa", "Qb"]) {
+          const b = t.body(m);
+          if (t.type === "labels") b.key = `check-${run}-${m.toLowerCase()}`;
+          items.push(await make(t.type, b));
+        }
+        const ids = items.map((i) => i.id as string);
+        const marker = (m: string) => ({ labels: `Tagline ${m} EN`, locations: `Office ${m} EN`, services: `Service ${m} EN`, "team-members": `Member${m}${run}`, "client-logos": `Client ${m} ${run}`, "case-studies": `Case ${m} EN`, posts: `Post ${m} EN` })[t.type]!;
+        const seen = async (label: string, present: boolean) => {
+          for (const [i, m] of ["Qa", "Qb"].entries()) f.push(...judgeMarker(`${t.type} ${label} ${m}`, await call(base, "GET", t.pages(items[i]).en), marker(m), present, t.itemPage));
+        };
+        let now: Json[] = items;
+        for (const [action, audit, status] of [["publish", "publish", "published"], ["unpublish", "unpublish", "draft"], ["archive", "archive", "archived"]] as const) {
+          const v = await contentVersion();
+          const r = await bulk(t.type, action, editor, { items: now.map(versionOf) });
+          f.push(...judgeBulk(`${t.type} ${action}`, r, ids), ...judgeItemAudit(`${t.type} ${action}`, await audited(audit, ids), ids, [v, await contentVersion()]));
+          now = await Promise.all(ids.map((id) => read(t.type, id)));
+          f.push(...now.filter((x) => x?.status !== status).map((x) => `${t.type} ${action}: ${x?.id} is ${x?.status}`));
+          if (action !== "archive") await seen(action, action === "publish");
+        }
+        const v = await contentVersion();
+        const r = await bulk(t.type, "delete", admin, { items: now.map(versionOf) });
+        f.push(...judgeBulk(`${t.type} delete`, r, ids), ...judgeItemAudit(`${t.type} delete`, await audited("delete", ids), ids, [v, await contentVersion()]));
+        for (const id of ids) f.push(...judgeStatus(`${t.type} after delete`, await call(base, "GET", `/api/admin/${t.type}/${id}`, { cookie: admin }), 404));
+      }
+      add("bulk publish, move to draft, archive and delete work on all seven types, with an audit row per item", f);
+
+      const member = types.find((x) => x.type === "team-members")!;
+      const logo = types.find((x) => x.type === "client-logos")!;
+      const noDate = (b: Json, field: string) => ({ ...b, [field]: null });
+      {
+        // Good, no consent, stale, unknown, good: the refused ones change nothing and do not stop the last one.
+        const good = await make("team-members", member.body("Qc"));
+        const bare = await make("team-members", noDate(member.body("Qd"), "consentRecordedAt"));
+        const old = await make("team-members", member.body("Qe"));
+        const last = await make("team-members", member.body("Qf"));
+        const ghost = randomUUID();
+        const sent = [versionOf(good), versionOf(bare), { id: old.id, version: old.version + 1 }, { id: ghost, version: 1 }, versionOf(last)];
+        const r = await bulk("team-members", "publish", editor, { items: sent });
+        const after = await Promise.all([good, bare, old, last].map((x) => read("team-members", x.id)));
+        const staleDelete = await call(base, "POST", "/api/admin/team-members/bulk/delete", { cookie: admin, json: { items: [{ id: old.id, version: old.version + 1 }] } });
+        add("bulk publish with refused items: the others go live, each refusal has its reason, nothing is dated silently", [
+          ...judgeBulk("mixed publish", r, sent.map((x) => x.id), { [bare.id]: "publish_rules_failed:consentRecordedAt", [old.id]: "version_conflict", [ghost]: "not_found" }),
+          ...(after.map((x) => x?.status).join() === "published,draft,draft,published" ? [] : [`states after: ${after.map((x) => x?.status).join()}`]),
+          ...(after[1]?.consentRecordedAt === null && after[1]?.version === bare.version ? [] : ["the member without consent was changed"]),
+          ...judgeBulk("delete with a stale version", staleDelete, [old.id], { [old.id]: "version_conflict" }),
+          ...judgeStatus("item kept after the stale delete", await call(base, "GET", `/api/admin/team-members/${old.id}`, { cookie: admin }), 200),
+        ]);
+      }
+      {
+        const fake = (n: number) => Array.from({ length: n }, () => ({ id: randomUUID(), version: 1 }));
+        const twice = randomUUID();
+        const at = (items: Json) => call(base, "POST", "/api/admin/posts/bulk/publish", { cookie: editor, json: { items } });
+        const cap = fake(100);
+        add("bulk lists: empty, over 100, a repeated id and an item without a version are refused; 100 are answered", [
+          ...judgeRefused("empty", await at([]), 400, "items"),
+          ...judgeRefused("101 items", await at(fake(101)), 400, "items"),
+          ...judgeRefused("repeated id", await at([{ id: twice, version: 1 }, { id: twice.toUpperCase(), version: 1 }]), 400, "items"),
+          ...judgeStatus("no version", await at([{ id: twice }]), 400),
+          ...judgeBulk("100 items", await at(cap), cap.map((x) => x.id), Object.fromEntries(cap.map((x) => [x.id, "not_found"]))),
+        ]);
+      }
+      {
+        const f2: string[] = [];
+        const date = new Date(Date.now() - 86_400_000).toISOString();
+        for (const [t, field] of [[member, "consentRecordedAt"], [logo, "permissionConfirmedAt"]] as const) {
+          const made = [await make(t.type, noDate(t.body("Qg"), field)), await make(t.type, noDate(t.body("Qh"), field))];
+          const items = made.map(versionOf);
+          const ids = items.map((i) => i.id);
+          f2.push(
+            ...judgeStatus(`${t.type} date as Editor`, await call(base, "POST", `/api/admin/${t.type}/bulk/confirmed-date`, { cookie: editor, json: { items, date } }), 403),
+            ...judgeStatus(`${t.type} delete as Editor`, await call(base, "POST", `/api/admin/${t.type}/bulk/delete`, { cookie: editor, json: { items } }), 403),
+            ...judgeRefused(`${t.type} empty date`, await call(base, "POST", `/api/admin/${t.type}/bulk/confirmed-date`, { cookie: admin, json: { items, date: null } }), 400, "date"),
+          );
+          const untouched = await Promise.all(ids.map((id) => read(t.type, id)));
+          f2.push(...untouched.filter((x) => x?.[field] !== null || x?.version !== 1).map((x) => `${t.type}: ${x?.id} changed by a refused request`));
+          f2.push(...judgeBulk(`${t.type} date`, await bulk(t.type, "confirmed-date", admin, { items, date }), ids));
+          const dated = await Promise.all(ids.map((id) => read(t.type, id)));
+          f2.push(...dated.filter((x) => Date.parse(x?.[field]) !== Date.parse(date)).map((x) => `${t.type}: date is ${x?.[field]}`));
+          f2.push(...dated.filter((x) => x?.status !== "draft").map((x) => `${t.type}: ${x?.id} went ${x?.status} when the date was set`));
+          f2.push(...judgeBulk(`${t.type} publish after the date`, await bulk(t.type, "publish", editor, { items: dated.map(versionOf) }), ids));
+        }
+        add("bulk dates and bulk delete are Admin only; a date is stored, does not publish, and publishing then works", f2);
+      }
+      {
+        const cs = await make("case-studies", types.find((x) => x.type === "case-studies")!.body("Qi"));
+        const cl = await make("client-logos", { ...logo.body("Qj"), showOnHome: false });
+        const f3: string[] = [];
+        for (const [type, rec] of [["case-studies", cs], ["client-logos", cl]] as const) {
+          let version = rec.version as number;
+          for (const showOnHome of [true, false]) {
+            f3.push(...judgeBulk(`${type} home ${showOnHome}`, await bulk(type, "show-on-home", editor, { items: [{ id: rec.id, version }], showOnHome }), [rec.id]));
+            const after = await read(type, rec.id);
+            if (after?.showOnHome !== showOnHome) f3.push(`${type}: showOnHome is ${after?.showOnHome}, want ${showOnHome}`);
+            version = after?.version;
+          }
+        }
+        for (const [type, action] of [["services", "show-on-home"], ["posts", "confirmed-date"]]) f3.push(...judgeStatus(`${type} ${action}`, await call(base, "POST", `/api/admin/${type}/bulk/${action}`, { cookie: admin, json: {} }), 404));
+        // A label a team member points at stays; the other one in the same request goes.
+        const lb = types.find((x) => x.type === "labels")!;
+        const used = await make("labels", { ...lb.body("Qk"), key: `check-${run}-qk` });
+        const free = await make("labels", { ...lb.body("Ql"), key: `check-${run}-ql` });
+        await make("team-members", { ...member.body("Qm"), labelIds: [used.id] });
+        f3.push(...judgeStatus("single delete of a label in use", await call(base, "DELETE", `/api/admin/labels/${used.id}`, { cookie: admin, json: {} }), 409));
+        const r = await bulk("labels", "delete", admin, { items: [versionOf(used), versionOf(free)] });
+        f3.push(...judgeBulk("delete a label in use", r, [used.id, free.id], { [used.id]: "still_referenced" }));
+        f3.push(...judgeStatus("label in use", await call(base, "GET", `/api/admin/labels/${used.id}`, { cookie: admin }), 200), ...judgeStatus("free label", await call(base, "GET", `/api/admin/labels/${free.id}`, { cookie: admin }), 404));
+        add("bulk home page switch on the two types that have it; bulk delete keeps an item others use", f3);
+      }
+      // Items the bulk delete removed are no longer the run's to clean up.
+      for (const it of [...created.items]) if ((await call(base, "GET", `/api/admin/${it.type}/${it.id}`, { cookie: admin })).status === 404) created.items.splice(created.items.indexOf(it), 1);
+    }
+
     // ---------- pages and settings ----------
     {
       const pages = await call(base, "GET", "/api/admin/pages", { cookie: editor });
@@ -1244,6 +1396,13 @@ async function selfTest(base: string): Promise<number> {
   plant("one-hop judge: the target redirects again", judgeOneHop("x", fake(301, "", { location: "/a/" }), "/a/", fake(301)));
   plant("lockout judge: the 6th attempt is let in", judgeLockout([401, 401, 401, 401, 401, 204], 5, undefined));
   plant("refusal judge: publish allowed", judgeRefused("x", fake(200), 422, "nl.tagline"));
+  const answer = (results: Json[]) => ({ status: 200, json: { results } });
+  plant("bulk judge: an item without a result", judgeBulk("x", answer([{ id: "a", ok: true }]), ["a", "b"]));
+  plant("bulk judge: a refused item reported as done", judgeBulk("x", answer([{ id: "a", ok: true }, { id: "b", ok: true }]), ["a", "b"], { b: "version_conflict" }));
+  plant("bulk judge: one refusal stops the rest", judgeBulk("x", answer([{ id: "a", ok: false, error: { code: "not_found" } }, { id: "b", ok: false, error: { code: "not_found" } }]), ["a", "b"], { a: "not_found" }));
+  plant("bulk judge: refused without naming the field", judgeBulk("x", answer([{ id: "a", ok: false, error: { code: "publish_rules_failed" } }]), ["a"], { a: "publish_rules_failed:consentRecordedAt" }));
+  plant("item audit judge: one row for two items", judgeItemAudit("x", ["a"], ["a", "b"], [1, 3]));
+  plant("item audit judge: content version not moved", judgeItemAudit("x", ["a", "b"], ["a", "b"], [3, 3]));
 
   // Router known-bads: each on its own in-process server with the real router changed in one place.
   const editorPw = genPassword();
@@ -1277,6 +1436,11 @@ async function selfTest(base: string): Promise<number> {
     const asEditor = await call(open.base, "GET", "/api/admin/audit", { cookie });
     plant("Editor judge: an Admin-only route without its guard", judgeSweep([{ route: "GET /admin/audit", status: asEditor.status }], 403, 1));
 
+    const freeDelete = await inProcess((r) => layers(r).find((x) => x.route?.path === "/admin/labels/bulk/delete")?.route?.stack.shift());
+    servers.push(freeDelete.server);
+    const bulkDelete = await call(freeDelete.base, "POST", "/api/admin/labels/bulk/delete", { cookie, json: { items: [{ id: randomUUID(), version: 1 }] } });
+    plant("Editor judge: bulk delete without its guard", judgeSweep([{ route: "POST /admin/labels/bulk/delete", status: bulkDelete.status }], 403, 1));
+
     const noCsrf = await inProcess((r) => {
       const st = layers(r);
       const i = st.findIndex((x) => x.handle?.name === "csrfCheck" || x.name === "csrfCheck");
@@ -1289,7 +1453,7 @@ async function selfTest(base: string): Promise<number> {
     await clean.run();
   }
 
-  const DECLARED = 17;
+  const DECLARED = 24;
   let missed = 0;
   for (const { name, fail } of cases) {
     console.log(`${fail.length ? "caught" : "MISSED"} | ${name} | ${fail[0] ?? "no failure"}`);
@@ -1317,7 +1481,7 @@ async function main(): Promise<number> {
   await sweepLeftovers();
   if (args.includes("--self-test")) return selfTest(base);
   const cases = await run(base, logFile!);
-  const DECLARED = 49;
+  const DECLARED = 54;
   const failed = cases.filter((c) => c.fail.length).length;
   if (cases.length !== DECLARED) {
     console.log(`RESULT FAIL | ${cases.length} cases ran, declared ${DECLARED}`);

@@ -1,29 +1,40 @@
 // Content seed (batch B2). Reads only scripts/seed-data/ and docs/copy/<locale>/, so it runs without the intake folder.
-// Usage: pnpm seed [--target dev|prod] [--expect-no-changes] [--skip-migrations]. Seeds English and Dutch together.
+// Usage: pnpm seed [--target dev|prod] [--only team-members] [--expect-no-changes] [--skip-migrations].
+// Seeds English and Dutch together. --only team-members writes team members, their label links and their photos, nothing else.
+import { parseArgs } from "node:util";
 import { closeDb, getDb, getPool, loadRootEnv, runMigrations } from "@workspace/db";
 import { createStorage, type MediaEnv } from "@workspace/storage";
-import { seedContent } from "./seed/content";
-import { FLOORS, loadCopies } from "./seed/run";
+import { seedContent, seedTeamOnly } from "./seed/content";
+import { FLOORS, loadCopies, SEED_LOCALES } from "./seed/run";
 
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
+// Unknown or incomplete options stop the run: a mistyped --only must never start the full seed.
+function options(): { target: MediaEnv; only: boolean; expectNoChanges: boolean; skipMigrations: boolean } {
+  const { values } = parseArgs({
+    args: process.argv.slice(2).filter((a) => a !== "--"),
+    options: {
+      target: { type: "string", default: "dev" },
+      only: { type: "string" },
+      "expect-no-changes": { type: "boolean", default: false },
+      "skip-migrations": { type: "boolean", default: false },
+    },
+  });
+  if (values.target !== "dev" && values.target !== "prod") throw new Error("--target must be dev or prod");
+  if (values.only !== undefined && values.only !== "team-members") throw new Error("--only takes team-members");
+  return { target: values.target, only: values.only !== undefined, expectNoChanges: values["expect-no-changes"], skipMigrations: values["skip-migrations"] };
 }
 
 async function main(): Promise<number> {
+  const { target, only, expectNoChanges, skipMigrations } = options();
   loadRootEnv();
-  const target = (arg("target") ?? "dev") as MediaEnv;
-  if (target !== "dev" && target !== "prod") throw new Error("--target must be dev or prod");
-  const expectNoChanges = process.argv.includes("--expect-no-changes");
 
-  if (!process.argv.includes("--skip-migrations")) await runMigrations();
+  if (!skipMigrations) await runMigrations();
   // English first: records are matched on English keys, and every other locale adds its translation rows.
-  const copies = loadCopies(console.log);
+  const copies = only ? [] : loadCopies(console.log);
   const storage = createStorage(target);
   console.log(`storage | ${storage.backend} back end, prefix ${storage.env}/`);
 
   const started = Date.now();
-  const report = await getDb().transaction((tx) => seedContent(tx, storage, copies));
+  const report = await getDb().transaction((tx) => (only ? seedTeamOnly(tx, storage, [...SEED_LOCALES]) : seedContent(tx, storage, copies)));
   const secs = ((Date.now() - started) / 1000).toFixed(1);
 
   console.log("\ntable | inserted | updated | deleted | unchanged | kept (edited in admin)");
@@ -46,8 +57,9 @@ async function main(): Promise<number> {
   console.log("\nrows after seed");
   let short = 0;
   for (const { table_name } of rows) {
+    if (only && !report.sync.counts.has(table_name)) continue;
     const n = Number((await getPool().query(`select count(*)::int as n from "${table_name}"`)).rows[0].n);
-    const floor = FLOORS[table_name];
+    const floor = only && table_name !== "team_members" ? undefined : FLOORS[table_name];
     const flag = floor !== undefined && n < floor ? `  FAIL below floor ${floor}` : "";
     if (flag) short++;
     console.log(`${table_name} | ${n}${flag}`);

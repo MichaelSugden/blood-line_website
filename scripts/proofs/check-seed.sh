@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Proves the seed and the content read check: seed twice (second run changes 0 rows), reads pass on the seeded data,
-# and each planted defect fails. Uses its own in-memory PGlite on port 5436 and a scratch media folder.
+# and each planted defect fails. Then the team members run (--only team-members): nothing else changes, an interrupted
+# run leaves no extra files when repeated, consent publishes and its absence keeps drafts. Uses its own in-memory PGlite on port 5436 and a scratch media folder.
 set -u
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)/.."
@@ -48,7 +49,7 @@ expect() {
 perl -e 'alarm 60; exec @ARGV' "$ROOT/node_modules/.bin/tsx" "$ROOT/lib/db/src/migrate-cli.ts" >/dev/null || { echo "ERROR | migrate failed"; exit 2; }
 
 expect "reads fail on an empty database" 1 "FAIL | read |" reads
-expect "first seed inserts" 0 "changes | 508 inserted, 0 updated, 0 deleted" seed
+expect "first seed inserts" 0 "changes | 637 inserted, 0 updated, 0 deleted" seed
 echo "$LAST" | sed -n '/^rows after seed/,/^note/p' | grep -v '^note' > "$WORK/rows-1.txt"
 expect "second seed changes 0 rows" 0 "changes | 0 inserted, 0 updated, 0 deleted" seed --expect-no-changes
 echo "$LAST" | sed -n '/^rows after seed/,/^note/p' | grep -v '^note' > "$WORK/rows-2.txt"
@@ -65,7 +66,7 @@ sql "update services set version = 1 where key = 'brand-strategy'"
 seed >/dev/null
 M="(select media_id from media_translations where locale = 'nl' order by media_id limit 1)"
 sql "update media set version = 2 where id = $M; update media_translations set alt = 'Edited in the admin' where locale = 'nl' and media_id = $M"
-expect "an admin alt text edit is kept" 0 "media_translations | 0 | 0 | 0 | 58 | 2" seed --expect-no-changes
+expect "an admin alt text edit is kept" 0 "media_translations | 0 | 0 | 0 | 144 | 2" seed --expect-no-changes
 sql "update site_settings set version = 2, organization_name = 'Edited in the admin'"
 expect "an admin settings edit is kept" 0 "site_settings | 0 | 0 | 0 | 0 | 1" seed --expect-no-changes
 sql "update media set version = 1 where version = 2; update site_settings set version = 1"
@@ -95,6 +96,69 @@ expect "a broken placeholder in rendered HTML fails" 1 "rendered HTML contains [
 seed >/dev/null
 expect "reads pass again after a reseed" 0 "PASS |" reads
 
-if [ "$CASES" != 18 ]; then echo "ERROR | ran $CASES cases, declared 18"; exit 2; fi
+# ---------- team members only ----------
+TEAM="$ROOT/scripts/seed-data/team-members.json"
+team_media="(select id from media where original_filename in ($(node -e 'console.log(require(process.argv[1]).map(t=>"\x27"+t.photo+"\x27").join(","))' "$TEAM")))"
+# Checksum of every row the team run must not touch.
+others() {
+  local t out=""
+  for t in $(val "select string_agg(table_name, ' ' order by table_name) from information_schema.tables where table_schema='public' and table_name not in ('team_members','team_member_translations','team_member_labels','media','media_translations')"); do
+    out="$out $t=$(val "select count(*) || '-' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from \"$t\" x")"
+  done
+  out="$out media=$(val "select count(*) || '-' || md5(string_agg(m::text, '|' order by m.id)) from media m where id not in $team_media")"
+  echo "$out alts=$(val "select count(*) || '-' || md5(string_agg(m::text, '|' order by m::text)) from media_translations m where media_id not in $team_media")"
+}
+# The state of a database seeded before the photos existed: drafts without a photo.
+before_photos() { sql "update team_members set photo_media_id = null; delete from media_translations where media_id in $team_media; delete from media where id in $team_media"; }
+states() { val "select count(*) filter (where status = 'published') || ' published, ' || count(photo_media_id) || ' photos, ' || (select count(*) from team_member_translations where is_published) || ' live languages, ' || count(consent_recorded_at) || ' consents' from team_members"; }
+same() { CASES=$((CASES + 1)); if [ -n "$2" ] && [ "$2" = "$3" ]; then echo "ok   | $1"; else echo "FAIL | $1: \"$(echo "$3" | cut -c1-300)\", wanted \"$(echo "$2" | cut -c1-300)\""; FAILED=$((FAILED + 1)); fi; }
+
+expect "a mistyped --only value is refused" 1 "--only takes team-members" seed --only team
+expect "an unknown option is refused" 1 "Unknown option" seed --onyl team-members
+before_photos
+sql "update service_translations set subtitle = 'Drift only the full seed repairs' where slug = 'brand-strategy'"
+sql "update team_members set version = 2, first_name = 'Edited in the admin' where legacy_wp_id = 2024"
+BEFORE="$(others)"
+export MEDIA_LOCAL_ROOT="$WORK/media-full"
+expect "team run adds 42 photos and leaves the edited member" 0 "changes | 126 inserted, 42 updated, 0 deleted" seed --only team-members --skip-migrations
+same "team run names the member it kept" 1 "$(grep -c 'note | 1 team members were changed in the admin and stay as they are' <<<"$LAST")"
+same "every other table and media row is unchanged ($(wc -w <<<"$BEFORE" | tr -d ' ') checksums)" "$BEFORE" "$(others)"
+same "without consent everyone stays a draft" "0 published, 42 photos, 0 live languages, 0 consents" "$(states)"
+expect "second team run changes 0 rows" 0 "changes | 0 inserted, 0 updated, 0 deleted" seed --only team-members --skip-migrations --expect-no-changes
+sql "update service_translations set subtitle = subtitle || '!' where slug = 'brand-strategy'"
+same "the checksums see one changed character" differs "$([ "$BEFORE" = "$(others)" ] && echo equal || echo differs)"
+
+# Stopped half way: the database is as before; the repeated run ends with the same files as a run that was not stopped.
+before_photos
+export MEDIA_LOCAL_ROOT="$WORK/media-stopped"
+"$ROOT/node_modules/.bin/tsx" src/seed.ts --only team-members --skip-migrations >"$WORK/stopped.log" 2>&1 &
+RUN=$!
+for _ in $(seq 1 300); do [ "$(find "$MEDIA_LOCAL_ROOT" -type f 2>/dev/null | wc -l)" -ge 60 ] && break; sleep 0.2; done
+pkill -9 -P "$RUN"; kill -9 "$RUN" 2>/dev/null; wait "$RUN" 2>/dev/null
+PART="$(find "$MEDIA_LOCAL_ROOT" -type f | wc -l | tr -d ' ')"
+same "the run was stopped after some files ($PART) and before the end" yes "$([ "$PART" -ge 60 ] && [ "$PART" -lt "$(find "$WORK/media-full" -type f | wc -l)" ] && echo yes)"
+sleep 1
+same "a stopped run leaves no row behind" "0 published, 0 photos, 0 live languages, 0 consents" "$(states)"
+expect "the repeated run completes" 0 "changes | 126 inserted, 42 updated, 0 deleted" seed --only team-members --skip-migrations
+same "no file is left over from the stopped run" "$(cd "$WORK/media-full" && find . -type f | sort | shasum)" "$(cd "$MEDIA_LOCAL_ROOT" && find . -type f | sort | shasum)"
+
+# With a consent date in the seed data the members go live in both languages; a date in the future is refused.
+cp -R "$ROOT/scripts/seed-data" "$WORK/data"
+with_date() { node -e 'const fs=require("fs");const f=process.argv[1];fs.writeFileSync(f,JSON.stringify(JSON.parse(fs.readFileSync(f)).map(t=>({...t,consentRecordedAt:process.argv[2]}))))' "$WORK/data/team-members.json" "$1"; }
+export SEED_DATA_DIR="$WORK/data"
+with_date 2999-01-01
+expect "a consent date in the future is refused" 1 "is not a date up to today" seed --only team-members --skip-migrations
+with_date 2026-12-18
+expect "consent publishes the members" 0 "PASS | seed" seed --only team-members --skip-migrations
+same "42 members live in both languages, the edited one untouched" "42 published, 42 photos, 84 live languages, 42 consents" "$(states)"
+expect "a repeated run with consent changes 0 rows" 0 "changes | 0 inserted, 0 updated, 0 deleted" seed --only team-members --skip-migrations --expect-no-changes
+sql "update service_translations set subtitle = 'x' where slug = 'brand-strategy'"
+seed >/dev/null
+expect "reads pass with published members" 0 "PASS |" reads
+sql "update team_members set consent_recorded_at = null where legacy_wp_id = 2022"
+expect "a published member without consent is not shown and fails the check" 1 "41 members shown, 42 published" reads
+unset SEED_DATA_DIR
+
+if [ "$CASES" != 36 ]; then echo "ERROR | ran $CASES cases, declared 36"; exit 2; fi
 if [ "$FAILED" != 0 ]; then echo "RESULT FAIL | $FAILED of $CASES cases"; exit 1; fi
-echo "RESULT PASS | $CASES of 18 cases"
+echo "RESULT PASS | $CASES of 36 cases"

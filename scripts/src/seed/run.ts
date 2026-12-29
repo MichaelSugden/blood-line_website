@@ -17,7 +17,7 @@ export const FLOORS: Record<string, number> = {
   team_members: 43,
   client_logos: 19,
   posts: 3,
-  media: 35,
+  media: 78,
   redirects: 64,
   fixed_page_translations: 22,
   service_translations: 12,

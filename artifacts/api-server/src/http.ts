@@ -52,22 +52,28 @@ export function idParam(req: Request, name = "id"): string {
 type PgError = { code?: string; constraint?: string; detail?: string; table?: string };
 
 // Maps errors to the API error shape; unexpected ones are logged with the request id and answer 500 without detail.
-export function apiErrorHandler(error: unknown, req: Request, res: Response, _next: NextFunction): void {
-  if (res.headersSent) return;
+export function toApiError(error: unknown, req: Request): ApiError {
   let e: ApiError;
   const status = (error as { status?: number; type?: string }).status;
-  const pg = error as PgError;
+  // The query builder wraps the database error; the code sits on its cause.
+  const pg = ((error as { cause?: unknown }).cause ?? error) as PgError;
   if (error instanceof ApiError) e = error;
   else if (status === 413) e = new ApiError(413, "too_large", "the request body is too large");
   else if (status === 400 && (error as { type?: string }).type === "entity.parse.failed") e = new ApiError(400, "malformed", "the request body is not valid JSON");
   else if (status && status >= 400 && status < 500) e = new ApiError(400, "malformed", "the request could not be read");
   else if (pg.code === "23505") e = new ApiError(409, pg.constraint?.includes("slug") ? "slug_taken" : "conflict", "a record with this value exists", pg.constraint?.includes("slug") ? { slug: "taken" } : undefined);
-  else if (pg.code === "23503") e = new ApiError(409, "still_referenced", "the record is referenced by other records");
+  else if (pg.code === "23503" || pg.code === "23001") e = new ApiError(409, "still_referenced", "the record is referenced by other records");
   else {
     const r = req as Request & { log?: { error: (o: object, m: string) => void }; id?: unknown };
     r.log?.error({ err: error }, "api request failed");
     e = new ApiError(500, "internal", `unexpected error (request ${String(r.id ?? "")})`);
   }
+  return e;
+}
+
+export function apiErrorHandler(error: unknown, req: Request, res: Response, _next: NextFunction): void {
+  if (res.headersSent) return;
+  const e = toApiError(error, req);
   if (e.status === 429 && e.extra?.retryAfterSec) res.set("Retry-After", String(e.extra.retryAfterSec));
   const { retryAfterSec: _r, ...extra } = e.extra ?? {};
   res.status(e.status).json({ error: { code: e.code, message: e.message, ...(e.fields ? { fields: e.fields } : {}) }, ...extra });

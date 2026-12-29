@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONTENT_SCHEMAS, CONTENT_TYPES, PUBLISH_RULES, richText, richTextWithImages, seoTextProblem } from "@workspace/api-zod";
+import { BULK_DATE_FIELDS, BULK_HOME_TYPES, BULK_MAX, bulkBody, bulkDateBody, CONTENT_SCHEMAS, CONTENT_TYPES, PUBLISH_RULES, richText, richTextWithImages, seoTextProblem } from "@workspace/api-zod";
 import { toStored } from "../src/lib/rich-json";
 import { graphemes, plain, safeNext } from "../src/lib/utils";
-import { emptyRecord, FIELDS, missingFields, publicPath } from "../src/screens/content-config";
+import { bulkReason, bulkSummary } from "../src/screens/bulk-text";
+import { emptyRecord, errorLabel, FIELDS, missingFields, publicPath } from "../src/screens/content-config";
 
 const keys = (schema: { shape: Record<string, unknown> } | null) => (schema ? Object.keys(schema.shape).sort() : []);
 
@@ -123,4 +124,37 @@ test("preview links point at the public page of the item", () => {
   assert.equal(publicPath("services", "nl", { slug: "branding" }), "/nl/diensten/branding/");
   assert.equal(publicPath("posts", "en", { slug: "" }), null);
   assert.equal(publicPath("team-members", "en", undefined), "/about-us/meet-the-team/");
+});
+
+test("bulk settings are offered only on types with the field, and the dates are Admin only fields", () => {
+  assert.deepEqual([...BULK_HOME_TYPES].sort(), ["case-studies", "client-logos"]);
+  assert.deepEqual(Object.keys(BULK_DATE_FIELDS).sort(), ["client-logos", "team-members"]);
+  for (const [type, field] of Object.entries(BULK_DATE_FIELDS) as ["team-members" | "client-logos", string][]) {
+    assert.equal(FIELDS[type].parent.find((f) => f.name === field)?.adminOnly, true, type);
+    assert.ok(field in CONTENT_SCHEMAS[type].parent.shape, type);
+  }
+});
+
+test("bulk lists: 1 to 100 items, each once, each with a version", () => {
+  const id = (n: number) => `0b0b0b0b-0b0b-4b0b-8b0b-${n.toString(16).padStart(12, "0")}`;
+  const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: id(i), version: 1 }));
+  const problem = (body: unknown) => bulkBody.safeParse(body).error?.issues[0]?.message;
+  assert.equal(problem({ items: items(BULK_MAX) }), undefined);
+  assert.equal(problem({ items: items(BULK_MAX + 1) }), "too_many");
+  assert.equal(problem({ items: [] }), "none_chosen");
+  assert.equal(problem({ items: [{ id: id(10), version: 1 }, { id: id(10).toUpperCase(), version: 2 }] }), "duplicate_id");
+  assert.equal(bulkBody.safeParse({ items: [{ id: id(1) }] }).success, false);
+  assert.equal(bulkDateBody.safeParse({ items: items(1), date: null }).success, false);
+});
+
+test("the bulk result names the counts and gives each reason in the words of the edit screen", () => {
+  assert.equal(bulkSummary("team-members", "publish", 12, 3), "12 team members published. 3 not published:");
+  assert.equal(bulkSummary("labels", "delete", 0, 1), "1 label not deleted:");
+  assert.equal(bulkSummary("posts", "archive", 1, 0), "1 blog post archived.");
+  assert.equal(
+    bulkReason("team-members", { code: "publish_rules_failed", fields: { consentRecordedAt: "missing", "nl.alt.photoMediaId": "alt_missing" } }),
+    "Some fields need attention before this can be published. Consent recorded on: Fill this in. Dutch, Photo: The image has no alt text in this language. Add it in the media library, or mark the image as decorative.",
+  );
+  assert.equal(bulkReason("labels", { code: "still_referenced" }), "Other items still use this, so it cannot be deleted.");
+  assert.equal(errorLabel("services", "en.metaTitle"), "English, SEO title");
 });

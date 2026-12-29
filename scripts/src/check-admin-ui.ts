@@ -183,9 +183,9 @@ export function judgeCsvFile(name: string, text: string): string[] {
 }
 
 // axe: no serious or critical violation; floor: axe ran and checked a real number of nodes.
-export type AxeView = { violations: { id: string; impact: string | null; nodes: unknown[] }[]; passes: unknown[] };
+export type AxeView = { violations: { id: string; impact: string | null; nodes: unknown[]; targets?: string }[]; passes: unknown[] };
 export function judgeAxe(screen: string, r: AxeView): string[] {
-  const f = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${screen}: ${v.id} (${v.impact}, ${v.nodes.length} nodes)`);
+  const f = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${screen}: ${v.id} (${v.impact}, ${v.nodes.length} nodes) ${v.targets ?? ""}`);
   if (r.passes.length < 10) f.push(`${screen}: axe passed only ${r.passes.length} rules (did it run?)`);
   return f;
 }
@@ -218,7 +218,66 @@ export function judgeOrder(before: string[], after: string[], moved: string, by:
   return [];
 }
 
+// Bulk actions: the buttons an Admin and an Editor see on the team members list (floor: the actions both roles have).
+const BULK_ALL = ["Publish", "Move to draft", "Archive", "Clear selection"];
+const BULK_ADMIN = ["Set consent date", "Delete"];
+export function judgeBulkButtons(role: "admin" | "editor", buttons: string[]): string[] {
+  const f = BULK_ALL.filter((b) => !buttons.includes(b)).map((b) => `no "${b}" button`);
+  for (const b of BULK_ADMIN) if (buttons.includes(b) !== (role === "admin")) f.push(role === "admin" ? `Admin misses "${b}"` : `Editor sees "${b}"`);
+  return f;
+}
+
+// What the list shows about the selection and the last bulk action.
+export type BulkView = {
+  buttons: string[];
+  chosen: string[];
+  all: "none" | "some" | "all";
+  summary: string;
+  announced: string[];
+  failed: { href: string; text: string }[];
+  focusInResult: boolean;
+  tooWide: string[];
+};
+// After an action: the summary is shown, announced and focused; each refused item is listed with a link to it and its
+// reason, and only the refused items stay selected.
+export function judgeBulkResult(v: BulkView, summary: string, refused: { id: string; title: string; reason: string }[]): string[] {
+  const f: string[] = [];
+  if (v.summary !== summary) f.push(`summary "${v.summary}", want "${summary}"`);
+  if (!v.announced.includes(summary)) f.push("the summary is not announced");
+  if (!v.focusInResult) f.push("focus is not on the result");
+  if (v.failed.length !== refused.length) f.push(`${v.failed.length} refused items listed, want ${refused.length}`);
+  for (const r of refused) {
+    const line = v.failed.find((x) => x.href.endsWith(`/${r.id}`));
+    if (!line) f.push(`no link to ${r.title}`);
+    else if (!line.text.includes(r.title) || !line.text.includes(r.reason)) f.push(`refused item reads "${line.text}"`);
+  }
+  if (v.chosen.slice().sort().join() !== refused.map((r) => r.id).sort().join()) f.push(`${v.chosen.length} rows still selected, want the ${refused.length} refused`);
+  return f;
+}
+
 // ---------- browser helpers ----------
+
+async function readBulk(page: Page): Promise<BulkView> {
+  // No named functions inside evaluate: the bundler wraps them in a helper the page does not have.
+  const v = await page.evaluate(() => {
+    const bar = document.querySelector('[aria-label="Actions for the selected items"]');
+    const box = document.getElementById("bulk-result");
+    const all = document.getElementById("select-all") as HTMLInputElement | null;
+    return {
+      buttons: Array.from(bar?.querySelectorAll("button") ?? [], (b) => ({ text: b.textContent ?? "", left: b.getBoundingClientRect().left, right: b.getBoundingClientRect().right })),
+      chosen: Array.from(document.querySelectorAll<HTMLInputElement>('tbody input[id^="select-"]:checked'), (i) => i.id.slice("select-".length)),
+      all: all?.indeterminate ? ("some" as const) : all?.checked ? ("all" as const) : ("none" as const),
+      summary: box?.querySelector("p")?.textContent ?? "",
+      announced: Array.from(document.querySelectorAll('[role="status"]'), (e) => e.textContent ?? ""),
+      failed: Array.from(box?.querySelectorAll("li") ?? [], (l) => ({ href: l.querySelector("a")?.getAttribute("href") ?? "", text: l.textContent ?? "" })),
+      focusInResult: Boolean(box && document.activeElement && box.contains(document.activeElement)),
+      width: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+  const out = v.buttons.filter((b) => b.left < 0 || b.right > v.width).map((b) => b.text);
+  return { ...v, buttons: v.buttons.map((b) => b.text), tooWide: [...(v.scrollWidth > v.width ? ["the page"] : []), ...out] };
+}
 
 function chromiumPath(): string | undefined {
   if (process.env.PLAYWRIGHT_CHROMIUM_PATH) return process.env.PLAYWRIGHT_CHROMIUM_PATH;
@@ -291,7 +350,7 @@ async function axeRun(page: Page): Promise<AxeView> {
   return page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (ctx: unknown, opts: unknown) => Promise<AxeView> } }).axe;
     const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations", "passes"] });
-    return { violations: r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(() => 0) })), passes: r.passes.map(() => 0) };
+    return { violations: r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(() => 0), targets: v.nodes.map((n) => String((n as { target?: unknown }).target)).slice(0, 3).join(" | ") })), passes: r.passes.map(() => 0) };
   });
 }
 
@@ -345,7 +404,7 @@ async function engineRun(r: Run): Promise<void> {
   const tag = `${run}-${engine.slice(0, 2)}`;
   const mail = (who: string) => accountEmail("ui", tag, who);
   const pw = { admin: genPassword(), editor: genPassword(), invitee: genPassword() };
-  const created = { users: [] as string[], media: [] as string[], redirects: [] as string[], cases: [] as string[] };
+  const created = { users: [] as string[], media: [] as string[], redirects: [] as string[], cases: [] as string[], members: [] as string[] };
   const w: Watch = { console: [], csp: [], network: [] };
   let adminApi = "";
   let svcItem: Json = null;
@@ -362,6 +421,7 @@ async function engineRun(r: Run): Promise<void> {
   clean.add("rows by run name", async () => {
     const cases = await db.selectDistinct({ id: schema.caseStudyTranslations.caseStudyId }).from(schema.caseStudyTranslations).where(like(schema.caseStudyTranslations.slug, `check-ui-${tag}%`));
     if (cases.length) await db.delete(schema.caseStudies).where(inArray(schema.caseStudies.id, cases.map((c) => c.id)));
+    await db.delete(schema.teamMembers).where(like(schema.teamMembers.firstName, `Check % ${tag}`));
     await db.delete(schema.media).where(eq(schema.media.originalFilename, `check-ui-${tag}.png`));
     await db.delete(schema.redirects).where(like(schema.redirects.fromPath, `/check-ui-${tag}%`));
   });
@@ -384,6 +444,7 @@ async function engineRun(r: Run): Promise<void> {
       }
     };
     for (const id of created.cases) await remove(`/api/admin/case-studies/${id}`, () => db.delete(schema.caseStudies).where(eq(schema.caseStudies.id, id)));
+    for (const id of created.members) await remove(`/api/admin/team-members/${id}`, () => db.delete(schema.teamMembers).where(eq(schema.teamMembers.id, id)));
     for (const id of created.media) await remove(`/api/admin/media/${id}`, () => db.delete(schema.media).where(eq(schema.media.id, id)));
     for (const id of created.redirects) await remove(`/api/admin/redirects/${id}`, () => db.delete(schema.redirects).where(eq(schema.redirects.id, id)));
     await call(base, "POST", "/api/auth/logout", { cookie: adminApi });
@@ -636,6 +697,147 @@ async function engineRun(r: Run): Promise<void> {
         add("Admin exports submissions as CSV", judgeCsvFile(dl.suggestedFilename(), p ? readFileSync(p, "utf8") : ""));
       }
 
+      // Bulk actions on the team members list: three members, one without consent.
+      const labelId = ((await call(base, "GET", "/api/admin/labels?pageSize=100", { cookie: adminApi })).json.items as Json[])[0]?.id;
+      const members: { id: string; title: string }[] = [];
+      for (const [name, consent] of [["Ada", true], ["Bo", false], ["Cy", true]] as const) {
+        const title = `Check ${name} ${tag}`;
+        const made = await call(base, "POST", "/api/admin/team-members", {
+          cookie: adminApi,
+          json: { firstName: title, lastName: null, photoMediaId: mediaId, locationId: null, linkedinUrl: null, consentRecordedAt: consent ? new Date().toISOString() : null, labelIds: [labelId], translations: { en: { role: null }, nl: { role: null } } },
+        });
+        if (made.status !== 201) throw new Error(`team member for the bulk case: ${made.status} ${made.text.slice(0, 200)}`);
+        created.members.push(made.json.id);
+        members.push({ id: made.json.id, title });
+      }
+      const [ada, bo, cy] = members as [{ id: string; title: string }, { id: string; title: string }, { id: string; title: string }];
+      const noConsent = { ...bo, reason: "Some fields need attention before this can be published. Consent recorded on: Fill this in." };
+      const bar = (p: Page) => p.getByRole("group", { name: "Actions for the selected items" });
+      const box = (p: Page, m: { title: string }) => p.getByRole("checkbox", { name: `Select: ${m.title}` });
+      const openMembers = async (p: Page, search: string) => {
+        await p.goto(`${web}/admin/content/team-members`, { timeout: T });
+        await box(p, ada).waitFor({ timeout: T });
+        if (!search) return;
+        await p.getByLabel("Search").fill(search);
+        await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 3, undefined, { timeout: T });
+      };
+      const summary = async (p: Page, text: string) => {
+        await p.locator("#bulk-result p", { hasText: text }).waitFor({ timeout: T });
+        await p.waitForFunction(() => !document.querySelector('[aria-label="Actions for the selected items"]')?.textContent?.includes("Working on"), undefined, { timeout: T });
+      };
+      const states = async () => (await Promise.all(members.map((m) => call(base, "GET", `/api/admin/team-members/${m.id}`, { cookie: adminApi })))).map((x) => x.json?.status ?? x.status).join();
+      {
+        await openMembers(page, tag);
+        const none = await readBulk(page);
+        await box(page, ada).check();
+        const one = await readBulk(page);
+        if (r.shots) await page.screenshot({ path: path.join(r.shots, "bulk-selection-1440.png"), fullPage: true });
+        const axeFails = engine === "chromium" ? judgeAxe("list with a selection", await axeRun(page)) : [];
+        await page.getByRole("checkbox", { name: "Select all shown" }).click();
+        const three = await readBulk(page);
+        await bar(page).getByRole("button", { name: "Publish" }).click();
+        await summary(page, "not published");
+        const after = await readBulk(page);
+        if (r.shots) await page.screenshot({ path: path.join(r.shots, "bulk-result-1440.png"), fullPage: true });
+        if (engine === "chromium") axeFails.push(...judgeAxe("list with a bulk result", await axeRun(page)));
+        const live = await call(base, "GET", "/about-us/meet-the-team/");
+        add("bulk publish: selection, select all, and a result that keeps and explains the refused item", [
+          ...judgeTrue("actions shown before a row is selected", none.buttons.length === 0 && none.all === "none", none.buttons.join()),
+          ...judgeTrue("one row selected", one.chosen.join() === ada.id && one.all === "some" && one.announced.includes("1 selected"), `${one.chosen.length} rows, header ${one.all}`),
+          ...judgeBulkButtons("admin", one.buttons),
+          ...judgeTrue("select all", three.chosen.length === 3 && three.all === "all" && three.announced.includes("3 selected"), `${three.chosen.length} rows, header ${three.all}`),
+          ...judgeBulkResult(after, "2 team members published. 1 not published:", [noConsent]),
+          ...judgeTrue("states", (await states()) === "published,draft,published", await states()),
+          ...judgeMarker("team page", live, ada.title, true),
+          ...judgeMarker("team page without consent", live, bo.title, false),
+          ...axeFails,
+        ]);
+      }
+      {
+        // The date dialog names what is recorded and for how many; it does not publish. Then a new filter clears the selection.
+        await bar(page).getByRole("button", { name: "Set consent date" }).click();
+        const dialog = page.locator("dialog[open]");
+        const dateText = (await dialog.textContent()) ?? "";
+        if (r.shots) await page.screenshot({ path: path.join(r.shots, "bulk-date-1440.png") });
+        await dialog.getByRole("button", { name: "Record for 1 team member" }).click();
+        await summary(page, "1 team member saved with the date.");
+        const dated = await readBulk(page);
+        const statesDated = await states();
+        await box(page, bo).check();
+        await page.getByLabel("Status").selectOption("draft");
+        await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1, undefined, { timeout: T });
+        const refiltered = await readBulk(page);
+
+        // Ordering changes versions: an action straight after a move must still be accepted.
+        await openMembers(page, "");
+        await page.locator(`#move-up-${cy.id}`).click();
+        await box(page, cy).check();
+        await bar(page).getByRole("button", { name: "Move to draft" }).click();
+        await summary(page, "team member");
+        const moved = await readBulk(page);
+
+        await openMembers(page, tag);
+        await page.getByRole("checkbox", { name: "Select all shown" }).click();
+        await bar(page).getByRole("button", { name: "Delete" }).click();
+        const delText = (await dialog.textContent()) ?? "";
+        if (r.shots) await page.screenshot({ path: path.join(r.shots, "bulk-delete-1440.png") });
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        const kept = await states();
+        await bar(page).getByRole("button", { name: "Archive" }).click();
+        const archText = (await dialog.textContent()) ?? "";
+        await dialog.getByRole("button", { name: "Archive" }).click();
+        await summary(page, "archived");
+        const archived = await readBulk(page);
+        const inDialog = (name: string, text: string, ...need: string[]) => [...need, ada.title, bo.title, cy.title].filter((n) => !text.includes(n)).map((n) => `${name} dialog lacks "${n}"`);
+        add("bulk date, order, archive and delete: dialogs name the items, Cancel changes nothing", [
+          ...["Record consent for 1 team member?", "has agreed to be shown on the site", "It does not publish anything.", bo.title].filter((n) => !dateText.includes(n)).map((n) => `date dialog lacks "${n}"`),
+          ...judgeBulkResult(dated, "1 team member saved with the date.", []),
+          ...judgeTrue("setting the date published the member", statesDated === "published,draft,published", statesDated),
+          ...judgeTrue("a new filter keeps the selection", refiltered.chosen.length === 0 && refiltered.buttons.length === 0, String(refiltered.chosen.length)),
+          ...judgeBulkResult(moved, "1 team member moved to draft.", []),
+          ...inDialog("delete", delText, "Delete 3 team members?", "This cannot be undone."),
+          ...judgeTrue("Cancel on delete changed something", kept === "published,draft,draft", kept),
+          ...inDialog("archive", archText, "Archive 3 team members?"),
+          ...judgeBulkResult(archived, "3 team members archived.", []),
+          ...judgeTrue("states", (await states()) === "archived,archived,archived", await states()),
+        ]);
+      }
+      {
+        // An Editor at 375 px wide, by keyboard: tick a row, go back to the bar and publish.
+        const ectx = await watched(browser, w, { width: 375, height: 812 });
+        const ep = await ectx.newPage();
+        await signIn(ep, web, mail("editor"), pw.editor);
+        await openMembers(ep, tag);
+        const toBox = await tabTo(ep, engine, (e) => e.id === `select-${ada.id}`, 40);
+        await ep.keyboard.press("Space");
+        const view = await readBulk(ep);
+        const toPublish = await tabTo(ep, engine, (e) => e.tag === "button" && e.text === "Publish", 20, true);
+        await ep.keyboard.press("Enter");
+        await summary(ep, "1 team member published.");
+        const done = await readBulk(ep);
+        if (r.shots) await ep.screenshot({ path: path.join(r.shots, "bulk-result-375.png"), fullPage: true });
+        await ep.getByRole("checkbox", { name: "Select all shown" }).click();
+        const wide = await readBulk(ep);
+        if (r.shots) await ep.screenshot({ path: path.join(r.shots, "bulk-selection-375.png"), fullPage: true });
+        add("an Editor uses the bulk actions by keyboard at 375 px, without delete and dates", [
+          ...judgeFocus([...toBox.stops, ...toPublish.stops], toBox.reached && toPublish.reached, "the checkbox and Publish"),
+          ...judgeTrue("Space selects the row", view.chosen.join() === ada.id, view.chosen.join()),
+          ...judgeBulkButtons("editor", view.buttons),
+          ...judgeBulkResult(done, "1 team member published.", []),
+          ...judgeTrue("wider than 375 px", !done.tooWide.length && !wide.tooWide.length, [...done.tooWide, ...wide.tooWide].join()),
+        ]);
+        await ectx.close();
+      }
+      {
+        await openMembers(page, tag);
+        await page.getByRole("checkbox", { name: "Select all shown" }).click();
+        await bar(page).getByRole("button", { name: "Delete" }).click();
+        await page.locator("dialog[open]").getByRole("button", { name: "Delete" }).click();
+        await summary(page, "deleted");
+        const gone = await readBulk(page);
+        add("bulk delete removes the items after the confirmation", [...judgeBulkResult(gone, "3 team members deleted.", []), ...judgeTrue("states", (await states()) === "404,404,404", await states())]);
+      }
+
       // axe and screenshots (Chromium) on each main screen.
       if (engine === "chromium") {
         const fails: string[] = [];
@@ -790,6 +992,17 @@ async function selfTest(base: string, engines: Engine[]): Promise<number> {
   plant("focus judge: target not reached", judgeFocus([{ label: "a", outline: "solid", outlineWidth: 2 }], false, "x"));
   plant("order judge: nothing moved", judgeOrder(["a", "b", "c"], ["a", "b", "c"], "a", 1));
 
+  const good: BulkView = { buttons: [], chosen: ["b"], all: "some", summary: "1 published. 1 not published:", announced: ["1 published. 1 not published:"], failed: [{ href: "/admin/content/labels/b", text: "Bee: Fill this in." }], focusInResult: true, tooWide: [] };
+  const bee = [{ id: "b", title: "Bee", reason: "Fill this in." }];
+  plant("bulk buttons judge: Editor sees Delete", judgeBulkButtons("editor", [...BULK_ALL, "Delete"]));
+  plant("bulk buttons judge: Admin misses the date", judgeBulkButtons("admin", [...BULK_ALL, "Delete"]));
+  plant("bulk buttons judge: no actions at all (floor)", judgeBulkButtons("editor", []));
+  if (judgeBulkResult(good, good.summary, bee).length) plant("bulk result judge: refuses a good result", []);
+  plant("bulk result judge: a refused item without its reason", judgeBulkResult({ ...good, failed: [{ href: "/admin/content/labels/b", text: "Bee" }] }, good.summary, bee));
+  plant("bulk result judge: the refused item is no longer selected", judgeBulkResult({ ...good, chosen: [] }, good.summary, bee));
+  plant("bulk result judge: focus lost and nothing announced", judgeBulkResult({ ...good, focusInResult: false, announced: [] }, good.summary, bee));
+  plant("bulk result judge: the refused item is not listed", judgeBulkResult({ ...good, failed: [] }, good.summary, bee));
+
   // Real browsers: axe finds a planted contrast failure, the CSP listener catches a planted inline style, and the
   // focus reader sees a control whose outline was removed.
   for (const engine of engines) {
@@ -824,7 +1037,7 @@ async function selfTest(base: string, engines: Engine[]): Promise<number> {
     }
   }
 
-  const DECLARED = 20 + engines.length * 2 + (engines.includes("chromium") ? 1 : 0);
+  const DECLARED = 27 + engines.length * 2 + (engines.includes("chromium") ? 1 : 0);
   let missed = 0;
   for (const { name, fail } of cases) {
     console.log(`${fail.length ? "caught" : "MISSED"} | ${name} | ${fail[0] ?? "no failure"}`);
@@ -840,7 +1053,7 @@ async function selfTest(base: string, engines: Engine[]): Promise<number> {
 
 // ---------- main ----------
 
-const PER_ENGINE = 15;
+const PER_ENGINE = 19;
 const CHROMIUM_EXTRA = 2;
 
 async function main(): Promise<number> {

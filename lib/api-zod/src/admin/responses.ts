@@ -38,6 +38,10 @@ export type ContentRecord = Record<string, unknown> & {
   createdRedirects?: { fromPath: string; toPath: string }[];
 };
 
+// Bulk action answer: one result per item, in the order sent. A refused item carries the error of the single action.
+export type BulkItemResult = { id: string; ok: true } | { id: string; ok: false; error: { code: ApiErrorCode; fields?: Record<string, string> } };
+export type BulkAnswer = { results: BulkItemResult[] };
+
 export type MediaVariantView = { width: number; format: string; key: string; bytes: number; url: string };
 export type MediaUse = { table: string; column: string; rowId: string };
 export type MediaItem = {

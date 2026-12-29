@@ -59,8 +59,9 @@ Site settings read from the environment:
 | `corepack pnpm db:generate --name <name>` | New SQL migration in `lib/db/migrations/` from the Drizzle schema |
 | `corepack pnpm db:migrate` | Applies pending migrations to `DATABASE_URL` |
 | `corepack pnpm db:check` | Lists the tables and checks them against the data model (32) and that `users` is empty |
-| `corepack pnpm seed` | Content seed: migrations, then every content table from `scripts/seed-data/`, `docs/copy/en/` and `docs/copy/nl/`, media into `.data/media/` (first run about 40 s, later runs under 1 s) |
+| `corepack pnpm seed` | Content seed: migrations, then every content table from `scripts/seed-data/`, `docs/copy/en/` and `docs/copy/nl/`, media into `.data/media/` (first run about 80 s, later runs under 1 s). An unknown option stops the run |
 | `corepack pnpm seed -- --expect-no-changes` | Same, and exits 1 if any row changed (idempotency check) |
+| `corepack pnpm seed --only team-members` | Only the team members, their label links and their photos; no other row changes. For a database that already has content (first run about a minute); works with `--target prod --skip-migrations` ("Team photos", below) |
 | `corepack pnpm check:copy` | Parses the English copy (797 shipping lines) and checks every line is used and the fixed copy catalog is current |
 | `corepack pnpm check:copy --locale nl --expect 796` | The same for the Dutch copy (796 shipping lines) and `fixed-copy.nl.json` |
 | `corepack pnpm copy:catalog` / `copy:catalog nl` | Rewrites `lib/content/src/generated/fixed-copy.<locale>.json` after a copy change |
@@ -74,10 +75,10 @@ Site settings read from the environment:
 | `APP_SECRET=<server's> corepack pnpm check:contact <url>` | Contact form against a running site (39 cases): form pages and `?service=`, valid posts in both languages (one row, 303 to the thank-you page, notification sent), refused posts (422 with linked errors and kept values, bad or missing token 400, too fast 400, honeypot answered like a success with nothing stored, repeated or unknown fields 400, JSON body 415), JSON callers, the rate limit (6th post in 10 minutes 429), hostile display names, and the notification job in the check's own process with the log provider and a fake Resend server it starts (success from the returned id, 200 without an id, 500 retried on the backoff steps then `failed`, and the recipient order: the admin setting Contact form recipients first, `CONTACT_TO` only when it is empty). Needs the server's `APP_SECRET` and `DATABASE_URL`; deletes the rows it creates |
 | `... check:contact <url> --resend-fake <port>` | The same plus 2 end to end cases, against a server started with `RESEND_API_KEY=<any test value> MAIL_FROM=no-reply@example.com CONTACT_TO=office@example.com RESEND_BASE_URL=http://127.0.0.1:<port>`; the check runs the fake Resend server on that port. No real mail is sent |
 | `... check:contact <url> --self-test` | Known-bad inputs and two planted providers for every judge of the check (21 cases); each must fail |
-| `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (49 cases), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates, also when it stops early or gets SIGINT, SIGTERM or SIGHUP (it then exits 130, 143 or 129 after the clean-up); see "Checks that write to the database" below |
-| `... check:admin-api <url> --self-test` | Known-bad inputs for every judge, and three in-process copies of the real router with one guard removed each (17 cases); each must fail |
-| `APP_SECRET=<server's> corepack pnpm check:admin-ui <url> --server-log <file> [--engines chromium,webkit,firefox] [--shots <dir>] [--front https://localhost:3443]` | Admin app in real browsers against a production build (15 cases per engine, 17 in Chromium): sign in and out, Editor edits a service in both languages and publishes it, Admin-only navigation hidden and a forced Admin URL refused, invite accepted from the logged link, upload with alt text, attach and publish a case study, draft preview, redirect followed in one hop, submissions CSV, keyboard-only sign-in, edit and ordering with a visible focus ring, no console errors and no CSP violations; in Chromium also axe (WCAG 2.1 AA, no serious or critical issue) on 15 screens and screenshots at 1440 and 390 px. Same server and database rules as `check:admin-api`; deletes what it creates, also when it stops early or is stopped by a signal. WebKit needs `--front` (a TLS front made at run time; start the server with `SITE_URL=https://localhost:3443`). Browsers: see "Admin app" below |
-| `... check:admin-ui <url> --self-test [--engines ...]` | Known-bad inputs for every judge, plus planted defects in each real browser (low contrast for axe, an inline style for the CSP listener, a removed focus ring); 27 cases with all three engines, each must fail |
+| `APP_SECRET=<server's> corepack pnpm check:admin-api <url> --server-log <file>` | Admin API against a running site (54 cases, bulk actions among them), see "Admin API" below. The server must log at info level to `<file>`; needs the server's `APP_SECRET` and `DATABASE_URL`, and a database with no active Admin (the last-Admin rule needs to be the only one). Deletes everything it creates, also when it stops early or gets SIGINT, SIGTERM or SIGHUP (it then exits 130, 143 or 129 after the clean-up); see "Checks that write to the database" below |
+| `... check:admin-api <url> --self-test` | Known-bad inputs for every judge, and four in-process copies of the real router with one guard removed each (24 cases); each must fail |
+| `APP_SECRET=<server's> corepack pnpm check:admin-ui <url> --server-log <file> [--engines chromium,webkit,firefox] [--shots <dir>] [--front https://localhost:3443]` | Admin app in real browsers against a production build (19 cases per engine, 21 in Chromium): sign in and out, Editor edits a service in both languages and publishes it, Admin-only navigation hidden and a forced Admin URL refused, invite accepted from the logged link, upload with alt text, attach and publish a case study, draft preview, redirect followed in one hop, submissions CSV, bulk actions on the team list (partial failure, dates, delete, an Editor by keyboard at 375 px), keyboard-only sign-in, edit and ordering with a visible focus ring, no console errors and no CSP violations; in Chromium also axe (WCAG 2.1 AA, no serious or critical issue) on 15 screens and screenshots at 1440 and 390 px. Same server and database rules as `check:admin-api`; deletes what it creates, also when it stops early or is stopped by a signal. WebKit needs `--front` (a TLS front made at run time; start the server with `SITE_URL=https://localhost:3443`). Browsers: see "Admin app" below |
+| `... check:admin-ui <url> --self-test [--engines ...]` | Known-bad inputs for every judge, plus planted defects in each real browser (low contrast for axe, an inline style for the CSP listener, a removed focus ring); 34 cases with all three engines, each must fail |
 | `corepack pnpm check:launch [url] [--production]` | Launch readiness, read-only, against `DATABASE_URL` and the environment it runs in: `[CONFIRM]` placeholders in published content and fixed copy (both languages), missing or note-like alt text on images published pages show, missing template images (post cover, case study hero, label logo, team photo), published records missing a required language (posts publish per language, so a post needs one published language), published records with an empty required field (the admin publish rules), legal page text, contact recipients (the settings list or, when it is empty, `CONTACT_TO`) and mail provider, `APP_SECRET`, `SITE_URL` https, default share image, draft or hidden team members and logos that published pages refer to. With a URL, `/` and `/nl/` must answer 200; with `--production` also `SITE_INDEXABLE`, robots.txt, the sitemaps and no `noindex` on any sitemap URL. Lists every issue grouped by rule and exits 1 while any remain |
 | `corepack pnpm check:launch --self-test` | A launch-ready fixture passes, and one planted defect per rule fails that rule alone (85 cases, with the current alt texts as a floor when a database is reachable) |
 | `corepack pnpm check:public-ui <url> --gtm <url> [--engines chromium,webkit,firefox]` | Public site in real browsers (21 cases per engine). `<url>`: a server without `SITE_INDEXABLE`; `--gtm`: one with `SITE_INDEXABLE=true` and a test container id (`GTM_ID=GTM-TEST000`; never the client's container). No request reaches Google: every Google tag, analytics and ads host is answered by a local stub `gtm.js` that only records its loads and the data layer, and the run fails if any Google request is answered by anything else or a container id is not a `GTM-TEST` id. 15 pages hydrate under the page CSP with 0 violations and 0 console errors; no Google request before a choice, one container request after Accept all, none after Reject all, and an old `a0`/`a1` cookie shows the banner again; `generate_lead` once after a real submission with consent (three values, nothing typed), none on reload, on a direct visit or without consent; `click_email`, `click_linkedin` and `click_language_switch` only with consent and GTM; the menu drawer by keyboard at 360, 390, 768 and 1024 px (20 Tab and 20 Shift+Tab stay inside, the page behind is inert, Escape closes it and focus returns to the menu button) and the no-script menu; axe on 4 pages (WCAG 2.1 AA, `label-content-name-mismatch` evaluated); every image drawn at its file's aspect ratio at 1440 and 390 px; the requests a GA4 tag sends with Google Signals on (collect on `region1.google-analytics.com`, `region1.analytics.google.com` and `stats.g.doubleclick.net`, `www.google.com` and `pagead2.googlesyndication.com`, and audience images from `www.google.com` and `www.google.nl`), sent by the stub container, all pass the page CSP and reach the stub; per engine, every Google request answered by the stub (at least 5 container loads). Needs `DATABASE_URL`; deletes the contact rows it creates |
@@ -93,7 +94,7 @@ bash lib/db/proofs/check-tables.sh                 # table check on a throwaway 
 bash lib/content/proofs/check-copy.sh              # copy parser, mapping and both catalogs, 11 cases
 bash lib/content/proofs/check-tests.sh             # unit tests and two sabotaged renderer copies, 3 cases
 bash scripts/proofs/check-extract.sh               # redirect table count and seed-data freshness, 5 cases
-bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings, redirects), deleted seed redirect re-inserted, reads (port 5436), 18 cases
+bash scripts/proofs/check-seed.sh                  # seed twice, idempotency, admin edits kept (content, alt text, settings, redirects), deleted seed redirect re-inserted, reads, the team members run alone, stopped and repeated, with and without consent (port 5436), 36 cases
 bash lib/db/proofs/check-baseline.sh                # start-up baseline: empty, migrated, pre-created matching, 11 pre-created differences (port 5440), 18 cases
 bash lib/db/proofs/check-baseline.sh --known-bad    # the same against a copy without the refusal: must fail the 11 differences
 bash scripts/proofs/check-launch.sh                 # check:launch on a seeded database (port 5441): one planted change per rule, env plants, sabotaged judges, 25 cases
@@ -118,9 +119,16 @@ writes does not show.
 seed itself never reads the intake, so it runs on Replit.
 
 Seeded content, in English and Dutch: 5 labels, 7 offices, 6 services, 7 case studies, 3 posts (one in both
-languages, one English only, one Dutch only), 11 fixed page SEO rows per language, 64 redirects, 35 media files. Team members (43, first names only) and client
-logos (19) are seeded as drafts: they show on the site only once consent or logo permission is recorded. Placeholders
+languages, one English only, one Dutch only), 11 fixed page SEO rows per language, 64 redirects, 78 media files. Team members (43, first
+names only, each with a photo) and client logos (19) are seeded as drafts: they show on the site only once consent or
+logo permission is recorded. Placeholders
 from the copy (`[CONFIRM: value]`) render highlighted until launch; `launchIssues()` in `lib/content` lists them.
+
+Team photos: each person in `scripts/seed-data/team-members.json` names their photo in `assets/media/`. Both that name
+and the consent date come from `scripts/src/extract-intake.ts` (`TEAM_PHOTOS`, `TEAM_CONSENT_RECORDED_AT`). With a
+consent date the seed publishes the member in both languages; without one the member stays a draft with a photo. Members
+changed in the admin (also by a bulk action) are kept as they are and get no photo from the seed, so run it first. A
+member deleted in the admin comes back with the next seed: archive instead.
 
 Fonts and design images: Outfit is self-hosted (`artifacts/site/public/fonts/`, variable woff2 from Fontsource 5.3.1,
 SIL Open Font License 1.1 in `OFL.txt` next to it); no request goes to Google Fonts. The V2 decorations, logo and
@@ -235,7 +243,12 @@ The admin app calls a JSON API at `/api/auth` and `/api/admin`.
 - Roles: Editors manage content, media, page SEO fields and their own profile; Admins also delete records, edit the legal
   texts, consent and logo permission fields, settings, redirects, submissions, users, exports and the audit log. The
   last active Admin cannot be disabled, demoted or deleted.
-- Every write adds one `audit_log` row. Public pages read the database on each request, so an edit shows on the next
+- Bulk actions: `POST /api/admin/<type>/bulk/publish`, `/unpublish`, `/archive` and, for Admins, `/delete`, with
+  `{"items": [{"id", "version"}]}` (1 to 100, each once). `/show-on-home` exists for case studies and client logos;
+  `/confirmed-date` (Admins) sets the consent date of team members and the permission date of client logos. Each item goes
+  through the code of the single action, one after another; the answer has one result per item, so a refused item does
+  not stop the others.
+- Every write adds one `audit_log` row (a bulk action: one per item). Public pages read the database on each request, so an edit shows on the next
   page load.
 - A daily clean-up (expired sessions and tokens, old rate-limit rows, submissions past the retention period, audit rows
   over 12 months) runs from admin traffic at most once a day across instances.
@@ -248,7 +261,9 @@ The admin app calls a JSON API at `/api/auth` and `/api/admin`.
   refresh script by its hash, inline styles and the hot reload socket.
 - Screens: sign in, accept invitation, forgotten and new password, account (name, password, sessions); dashboard
   (counts, launch issues, failed notification emails for Admins); the seven content types with English and Dutch tabs
-  that show what each language still needs before it can be published, ordering with Move up and Move down; media
+  that show what each language still needs before it can be published, ordering with Move up and Move down, and bulk
+  actions on the rows ticked in a list (publish, move to draft, archive, home page on or off, and for Admins delete and
+  the consent or permission date), with a result that names each refused item and why; media
   library (upload with alt text per language or decorative, replace, delete when unused); pages and SEO with live
   character counts (title 48 before " | Bloodline", description 155); redirects with a test tool; and for Admins
   submissions (CSV export, resend), users (invite, role, disable, reset link), settings and the audit log. Editors do
@@ -363,6 +378,13 @@ framable: open `/admin/` in its own browser tab.
    ```
 
    Wait for `PASS | seed`, publish again, and check `/`, `/nl/` and `/api/healthz` on the published address.
+   **Team photos** (a production database that already has content): publish the current code, then run this single line
+   in the workspace Shell. It writes the team members and their photos and nothing else, and can be repeated after an
+   interruption:
+
+   ```sh
+   read -rsp 'Paste the production connection string, then Enter: ' PROD; echo; case "$PROD" in ''|"$DATABASE_URL") echo 'STOPPED: empty, or the development database';; postgres*) DATABASE_URL="$PROD" STORAGE_BACKEND=replit COREPACK_DEFAULT_TO_LATEST=0 corepack pnpm seed --only team-members --target prod --skip-migrations;; *) echo 'STOPPED: not a connection string';; esac; unset PROD
+   ```
 7. **First Admin.** Copy the production connection string from the Database tool (Production Database, Settings). Open a
    new Shell tab, paste this single line and press Enter. It asks for the connection string (hidden), then for the
    email and the password, and ends with `PASS | admin:create`:

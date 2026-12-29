@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { schema } from "@workspace/db";
 import { processImage, sha256 } from "@workspace/images";
 import { mediaKey, type Storage } from "@workspace/storage";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { assetsDir } from "./paths";
 import { type Db, editedInAdmin, type Sync } from "./sync";
 
@@ -20,13 +19,32 @@ export type MediaAlt = { decorative: true } | { decorative: false; alt: Record<s
 
 export type MediaResult = { id: string; file: string; bytes: number; stored: number; restored: number };
 
+// Media id made from the file's hash, so a run that stopped half way writes the same storage keys when it is repeated.
+export function fixedMediaId(hash: string): string {
+  const h = `${hash.slice(0, 12)}8${hash.slice(13, 16)}a${hash.slice(17, 32)}`;
+  return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-");
+}
+
+// A file uploaded, replaced or described in the admin is not the seed's to change.
+const adminOwned = (row: Record<string, unknown>) => editedInAdmin(row) || Boolean(row.createdBy);
+
 // Imports one file: matched on the SHA-256 of its bytes, variants generated only when the row or a file is missing.
 export async function seedMedia(sync: Sync, db: Db, storage: Storage, m: MediaSeed, alt: MediaAlt, locales: string[]): Promise<MediaResult> {
   const bytes = new Uint8Array(await readFile(path.join(assetsDir(m.folder), m.file)));
   const hash = sha256(bytes);
-  const [existing] = await db.select().from(schema.media).where(eq(schema.media.sha256, hash));
+  const newId = fixedMediaId(hash);
+  const known = [eq(schema.media.sha256, hash), eq(schema.media.id, newId), ...(m.legacyWpId ? [eq(schema.media.legacyWpId, m.legacyWpId)] : [])];
+  const found = await db.select().from(schema.media).where(or(...known));
+  // A row whose file was replaced in the admin keeps the new file.
+  const replaced = found.find((r) => r.sha256 !== hash && adminOwned(r));
+  if (replaced) {
+    sync.count("media", "kept");
+    sync.count("media_translations", "kept", locales.length);
+    return { id: replaced.id, file: m.file, bytes: replaced.bytes, stored: replaced.bytes, restored: 0 };
+  }
+  const existing = found.find((r) => r.sha256 === hash);
 
-  let id = existing?.id ?? randomUUID();
+  let id = existing?.id ?? newId;
   let restored = 0;
   let row: Record<string, unknown> | undefined = existing;
   const keysOf = (r: NonNullable<typeof existing>) => [r.storageKey, ...r.variants.map((v) => v.key)];
@@ -57,7 +75,7 @@ export async function seedMedia(sync: Sync, db: Db, storage: Storage, m: MediaSe
       legacyWpId: m.legacyWpId,
       legacyUrl: m.legacyUrl,
     };
-    row = await sync.row(schema.media, "media", eq(schema.media.sha256, hash), existing ? values : { id, ...values }, { locked: editedInAdmin });
+    row = await sync.row(schema.media, "media", eq(schema.media.sha256, hash), existing ? values : { id, ...values }, { locked: adminOwned });
     id = row.id as string;
   } else {
     row = await sync.row(
@@ -65,12 +83,12 @@ export async function seedMedia(sync: Sync, db: Db, storage: Storage, m: MediaSe
       "media",
       eq(schema.media.sha256, hash),
       { originalFilename: m.file, isDecorative: alt.decorative, legacyWpId: m.legacyWpId, legacyUrl: m.legacyUrl },
-      { locked: editedInAdmin },
+      { locked: adminOwned },
     );
   }
 
   // Alt text rows: one per locale seeded, none for a decorative image. Alt text edited in the admin stays.
-  const altLocked = editedInAdmin(row);
+  const altLocked = adminOwned(row);
   if (altLocked) sync.count("media_translations", "kept", locales.length);
   for (const locale of locales) {
     if (altLocked) break;

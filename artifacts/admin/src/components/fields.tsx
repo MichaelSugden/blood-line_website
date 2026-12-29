@@ -3,8 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId } from "react";
 import { api, qs } from "../lib/api";
 import { graphemes, plain } from "../lib/utils";
-import { itemTitle } from "../screens/content-list";
-import type { FieldDef } from "../screens/content-config";
+import { type FieldDef, itemTitle } from "../screens/content-config";
 import { CharCount, Field, fieldId } from "./form";
 import { MediaField } from "./media-picker";
 import { Button, Checkbox, Input, Label, Select, Textarea } from "./ui";
@@ -25,7 +24,7 @@ export function useRefList(type: ContentTypeName, enabled = true) {
 
 const dateOnly = (iso: unknown) => (typeof iso === "string" && iso ? iso.slice(0, 10) : "");
 // Keeps the stored time of day when only the date changes.
-const withDate = (prev: unknown, day: string) => {
+export const withDate = (prev: unknown, day: string) => {
   if (!day) return null;
   const time = typeof prev === "string" && prev.length > 10 ? prev.slice(10) : "T09:00:00.000Z";
   return `${day}${time}`;

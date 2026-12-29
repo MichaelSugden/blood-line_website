@@ -102,6 +102,17 @@ export const versionBody = z.object({ version }).strict();
 export const publishBody = z.object({ version, locales: z.array(z.enum(LOCALE_KEYS)).min(1).max(2).optional() }).strict();
 export const orderBody = z.object({ ids: idList(0, 1000), labelId: uuid.optional() }).strict();
 
+// Bulk actions: up to one list page of items, each with the version the list showed.
+export const BULK_MAX = 100;
+const bulkItems = z
+  .array(z.object({ id: uuid.transform((v) => v.toLowerCase()), version }).strict())
+  .min(1, "none_chosen")
+  .max(BULK_MAX, "too_many")
+  .refine((items) => new Set(items.map((i) => i.id)).size === items.length, "duplicate_id");
+export const bulkBody = z.object({ items: bulkItems }).strict();
+export const bulkHomeBody = z.object({ items: bulkItems, showOnHome: z.boolean() }).strict();
+export const bulkDateBody = z.object({ items: bulkItems, date: isoDate }).strict();
+
 // Error codes the admin API answers with (api-design.md section 1).
 export type ApiErrorCode =
   | "malformed"

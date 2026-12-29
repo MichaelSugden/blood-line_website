@@ -163,6 +163,13 @@ export const PUBLISH_RULES: Record<ContentTypeName, PublishRule> = {
   posts: { parent: [], tr: ["slug", "title", "excerpt", "metaTitle", "metaDescription"], rich: ["body"], lists: [] },
 };
 
+// Bulk settings, on the types that have the field: the home page switch, and the Admin only date publishing needs.
+export const BULK_HOME_TYPES: readonly ContentTypeName[] = CONTENT_TYPES.filter((t) => "showOnHome" in CONTENT_SCHEMAS[t].parent.shape);
+export const BULK_DATE_FIELDS: Partial<Record<ContentTypeName, string>> = {
+  "team-members": "consentRecordedAt",
+  "client-logos": "permissionConfirmedAt",
+};
+
 // Title and description limits (technical SEO section 12): the stored title is the page part, the site adds the suffix.
 export const SEO_LIMITS = { titleMax: 60, descriptionMax: 155, suffix: " | Bloodline" } as const;
 

@@ -1,4 +1,4 @@
-import { CONTENT_SCHEMAS, type AdminLocale, type ContentTypeName, PUBLISH_RULES } from "@workspace/api-zod";
+import { CONTENT_SCHEMAS, type AdminLocale, type ContentListItem, type ContentTypeName, PUBLISH_RULES } from "@workspace/api-zod";
 import { FIXED_PATHS, itemPath } from "@workspace/i18n";
 
 // Admin forms per content type: one field list for the shared fields and one for each language, matching the save
@@ -13,6 +13,12 @@ export const TYPE_LABELS: Record<ContentTypeName, { singular: string; plural: st
   locations: { singular: "Location", plural: "Locations" },
   "client-logos": { singular: "Client logo", plural: "Client logos" },
 };
+
+// "1 team member", "12 team members".
+export const countOf = (type: ContentTypeName, n: number) => `${n} ${TYPE_LABELS[type][n === 1 ? "singular" : "plural"].toLowerCase()}`;
+
+// Title of a list row: the item's own name, or its title in English or Dutch.
+export const itemTitle = (i: Pick<ContentListItem, "title" | "translations">) => i.title || i.translations.en?.title || i.translations.nl?.title || "Untitled";
 
 export const LOCALE_NAMES: Record<AdminLocale, string> = { en: "English", nl: "Dutch" };
 
@@ -257,6 +263,20 @@ export function publicPath(type: ContentTypeName, locale: AdminLocale, tr: Recor
     case "client-logos":
       return FIXED_PATHS.home[locale];
   }
+}
+
+// Name of the field an error key points at; "en.alt.photoMediaId" is the alt text of the image in that field.
+export function errorLabel(type: ContentTypeName, key: string): string {
+  const parts = key.split(".");
+  if (parts[0] === "translations" && parts[1]) return LOCALE_NAMES[parts[1] as AdminLocale] ?? key;
+  if (parts[0] === "en" || parts[0] === "nl") {
+    const locale = LOCALE_NAMES[parts[0]];
+    if (parts.length === 1) return locale;
+    const name = parts[1] === "alt" && parts[2] ? parts[2] : parts[1];
+    const f = [...FIELDS[type].tr, ...FIELDS[type].parent].find((x) => x.name === name);
+    return `${locale}, ${f?.label ?? name}`;
+  }
+  return FIELDS[type].parent.find((x) => x.name === parts[0])?.label ?? key;
 }
 
 export const isContentType = (v: string): v is ContentTypeName => v in TYPE_LABELS;

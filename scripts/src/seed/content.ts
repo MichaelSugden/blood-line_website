@@ -27,7 +27,8 @@ type CaseSeed = {
   labels: string[];
   showOnHome: boolean;
 };
-type TeamSeed = { legacyWpId: number; firstName: string; label: string; sortOrder: number };
+// photo: a file in assets/media. consentRecordedAt (YYYY-MM-DD or a full ISO time) publishes the member; without it, a draft.
+type TeamSeed = { legacyWpId: number; firstName: string; label: string; sortOrder: number; photo: string; consentRecordedAt?: string };
 type LogoSeed = { name: string; file: string; showOnHome: boolean; sortOrder: number };
 type FixedMediaSeed = { key: string; file: string; altKey: string };
 type PostSeed = { page: string; publishedAt: string };
@@ -47,6 +48,69 @@ function check(ok: boolean, message: string) {
 }
 
 type Loc = "en" | "nl";
+
+function consentDate(t: TeamSeed): Date | null {
+  if (!t.consentRecordedAt) return null;
+  const d = new Date(t.consentRecordedAt);
+  const valid = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(t.consentRecordedAt) && !Number.isNaN(d.getTime()) && d.getTime() <= Date.now();
+  if (!valid) fail(`team member ${t.legacyWpId}: consentRecordedAt "${t.consentRecordedAt}" is not a date up to today`);
+  return d;
+}
+
+// Team members: first name, label and photo. Published in every language once consent is recorded, a draft until then
+// (strategy Q17).
+async function seedTeam(sync: Sync, db: Db, storage: Storage, locales: Loc[], labelId: (key: string) => string): Promise<{ media: MediaResult[]; warnings: string[] }> {
+  const team = seedData<TeamSeed[]>("team-members.json");
+  check(new Set(team.map((t) => t.photo)).size === team.length, "every team member needs a photo of their own");
+  const media: MediaResult[] = [];
+  const edited: string[] = [];
+  for (const t of team) {
+    const where = eq(schema.teamMembers.legacyWpId, t.legacyWpId);
+    const [existing] = await db.select().from(schema.teamMembers).where(where);
+    // A member edited in the admin keeps their photo, so the seed's file is not stored for nothing.
+    let photoMediaId = existing?.photoMediaId ?? null;
+    if (existing && editedInAdmin(existing)) edited.push(t.firstName);
+    else {
+      // The alt text is the first name alone. No old URL is kept: some old file names carry a surname.
+      const alt = Object.fromEntries(locales.map((l) => [l, t.firstName]));
+      const photo = await seedMedia(sync, db, storage, { file: t.photo, folder: "media", legacyWpId: null, legacyUrl: null }, { decorative: false, alt }, locales);
+      media.push(photo);
+      photoMediaId = photo.id;
+    }
+    const consentRecordedAt = consentDate(t);
+    const row = await sync.row(schema.teamMembers, "team_members", where, {
+      firstName: t.firstName,
+      lastName: null,
+      photoMediaId,
+      locationId: null,
+      linkedinUrl: null,
+      consentRecordedAt,
+      sortOrder: t.sortOrder,
+      legacyWpId: t.legacyWpId,
+      status: consentRecordedAt ? "published" : "draft",
+    }, { locked: editedInAdmin });
+    const locked = () => editedInAdmin(row);
+    await sync.set(schema.teamMemberLabels, "team_member_labels", "teamMemberId", row.id as string, [{ labelId: labelId(t.label), sortOrder: 0 }], ["teamMemberId", "labelId"], locked());
+    for (const locale of locales) {
+      await sync.row(
+        schema.teamMemberTranslations,
+        "team_member_translations",
+        and(eq(schema.teamMemberTranslations.teamMemberId, row.id as string), eq(schema.teamMemberTranslations.locale, locale)),
+        { teamMemberId: row.id, locale, role: null, isPublished: Boolean(consentRecordedAt) },
+        { locked },
+      );
+    }
+  }
+  return { media, warnings: edited.length ? [`${edited.length} team members were changed in the admin and stay as they are: ${edited.join(", ")}`] : [] };
+}
+
+// Team members and their photos only, on a database that already has the labels.
+export async function seedTeamOnly(db: Db, storage: Storage, locales: Loc[]): Promise<SeedReport> {
+  const sync = new Sync(db);
+  const labels = new Map((await db.select({ id: schema.labels.id, key: schema.labels.key }).from(schema.labels)).map((l) => [l.key, l.id]));
+  const team = await seedTeam(sync, db, storage, locales, (key) => labels.get(key) ?? fail(`label ${key} is not in the database; run the full seed first`));
+  return { sync, ...team };
+}
 
 // Seeds every content table from the mapped copy of each locale (English first) and the committed seed-data files.
 export async function seedContent(db: Db, storage: Storage, copies: CopyContent[]): Promise<SeedReport> {
@@ -69,7 +133,6 @@ export async function seedContent(db: Db, storage: Storage, copies: CopyContent[
   const locationsSeed = seedData<LocationSeed[]>("locations.json");
   const servicesSeed = seedData<ServiceSeed[]>("services.json");
   const casesSeed = seedData<CaseSeed[]>("case-studies.json");
-  const teamSeed = seedData<TeamSeed[]>("team-members.json");
   const logosSeed = seedData<LogoSeed[]>("client-logos.json");
   const fixedMediaSeed = seedData<FixedMediaSeed[]>("fixed-media.json");
   const postsSeed = seedData<PostSeed[]>("posts.json");
@@ -376,31 +439,9 @@ export async function seedContent(db: Db, storage: Storage, copies: CopyContent[
     }, { locked: editedInAdmin });
   }
 
-  // Team members: first name and label only, drafts until consent is recorded (strategy Q17).
-  for (const t of teamSeed) {
-    const row = await sync.row(schema.teamMembers, "team_members", eq(schema.teamMembers.legacyWpId, t.legacyWpId), {
-      firstName: t.firstName,
-      lastName: null,
-      photoMediaId: null,
-      locationId: null,
-      linkedinUrl: null,
-      consentRecordedAt: null,
-      sortOrder: t.sortOrder,
-      legacyWpId: t.legacyWpId,
-      status: "draft",
-    }, { locked: editedInAdmin });
-    const locked = () => editedInAdmin(row);
-    await sync.set(schema.teamMemberLabels, "team_member_labels", "teamMemberId", row.id as string, [{ labelId: labelId(t.label), sortOrder: 0 }], ["teamMemberId", "labelId"], locked());
-    for (const locale of locales) {
-      await sync.row(
-        schema.teamMemberTranslations,
-        "team_member_translations",
-        and(eq(schema.teamMemberTranslations.teamMemberId, row.id as string), eq(schema.teamMemberTranslations.locale, locale)),
-        { teamMemberId: row.id, locale, role: null, isPublished: false },
-        { locked },
-      );
-    }
-  }
+  const team = await seedTeam(sync, db, storage, locales, labelId);
+  media.push(...team.media);
+  warnings.push(...team.warnings);
 
   // Posts, matched on the slug of the first locale that has the post (English, or Dutch for a Dutch-only post).
   // A locale without a copy file for the post gets no translation row, so the post has no URL there.

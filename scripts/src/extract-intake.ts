@@ -151,13 +151,15 @@ const FIXED_MEDIA = [
   { key: "home.family.africa", file: "2026_02_South-africa.avif", altKey: "2.card-2-image-alt" },
 ];
 
-// Post plan (register item 18): the English posts, with the copy draft date as the publish date until set in admin.
+// Post plan (register item 18), with the copy draft date as the publish date until set in admin.
 const POSTS = [
   { page: "blog-b1", publishedAt: "2026-12-15T00:00:00.000Z" },
   { page: "blog-b3", publishedAt: "2026-12-15T00:00:00.000Z" },
+  // Dutch only.
+  { page: "blog-b2", publishedAt: "2026-12-15T00:00:00.000Z" },
 ];
 
-// Media rows: every file a seeded record points at, with its legacy id and URL.
+// Media rows: every file a seeded record points at, with its legacy id and URL (team photos sit in team-members.json).
 type MediaOut = { file: string; folder: "media" | "logos"; legacyWpId: number | null; legacyUrl: string | null };
 const mediaOut = new Map<string, MediaOut>();
 const addMedia = (file: string, folder: "media" | "logos" = "media", legacyFile = file) => {
@@ -199,11 +201,70 @@ const cases = readJson<WpCase[]>("rest/case-study.json").map((c, i) => {
   };
 });
 
+// Portrait per team member (old site id to file in assets/media), confirmed against the old site's records. Ids and not
+// names, because two members share the name Bart and two the name Rick.
+const TEAM_PHOTOS: Record<number, string> = {
+  2089: "2026_06_Rosa.jpeg",
+  2024: "2026_05_Tayla.jpeg",
+  2022: "2026_05_Michael.jpeg",
+  2020: "2026_05_Tiaan.jpeg",
+  2018: "2026_05_Cara.jpeg",
+  2016: "2026_05_Jolene.jpeg",
+  2014: "2026_05_Cindy.jpeg",
+  2012: "2026_05_Chloe.jpeg",
+  2010: "2026_05_Jean-Claude.jpeg",
+  2008: "2026_05_Keagan.jpeg",
+  2006: "2026_05_Andrew.jpeg",
+  2004: "2026_05_Leecha-e1779719999112.jpeg",
+  2002: "2026_05_Kayleigh.jpeg",
+  2000: "2026_05_Brian.jpeg",
+  1998: "2026_05_Ezekiel.jpeg",
+  1996: "2026_05_Zenande.jpeg",
+  1994: "2026_05_Nakita.jpeg",
+  1992: "2026_05_Chandre.jpeg",
+  1990: "2026_05_Michaela.jpeg",
+  1988: "2026_05_Dylan.jpeg",
+  1986: "2026_05_Vaughan-e1779718844700.jpeg",
+  1984: "2026_05_Courtney.jpeg",
+  1982: "2026_05_Sisipho-e1779718601972.jpeg",
+  1980: "2026_05_Alexi-edited-v1.jpeg",
+  1977: "2026_05_Sanne.jpeg",
+  1975: "2026_05_Roger.jpeg",
+  1972: "2026_05_Rick-de-Bie.jpeg",
+  1970: "2026_05_Kaj.jpeg",
+  1961: "2026_05_Justen.jpeg",
+  1959: "2026_05_Jory.jpeg",
+  1957: "2026_05_johannes.jpeg",
+  1955: "2026_05_Jeroen-edited-v1.jpeg",
+  1953: "2026_05_Bart-Hilferink.jpeg",
+  1951: "2026_05_bart-rinsma.jpeg",
+  1949: "2026_05_Rijk-e1779714701938.jpeg",
+  1947: "2026_05_Rick-e1779714622689.jpeg",
+  1945: "2026_05_Merel-e1779714385660.jpeg",
+  1943: "2026_05_Marjolein.jpeg",
+  1942: "2026_05_Jan.jpeg",
+  1939: "2026_05_Margret.jpeg",
+  1937: "2026_05_Ilias-e1779713582971.jpeg",
+  1934: "2026_05_Lars-e1779713484808.jpeg",
+  1920: "2026_05_Arnout-edited-v1.jpeg",
+};
+// Date the client confirmed the team's consent (YYYY-MM-DD). With a date the seed publishes every member; null keeps drafts.
+const TEAM_CONSENT_RECORDED_AT: string | null = null;
+const plainName = (s: string) => s.normalize("NFD").replace(/[^a-z-]/gi, "").toLowerCase();
+
 const team = readJson<WpTeam[]>("rest/team-member.json").map((t, i) => {
   if (t.company.length !== 1) fail(`team member ${t.id} has ${t.company.length} company terms`);
   const label = LABELS.find((l) => l.wpTerm === t.company[0]) ?? fail(`unknown company term ${t.company[0]}`);
-  return { legacyWpId: t.id, firstName: decode(t.title.rendered), label: label.key, sortOrder: i };
+  const firstName = decode(t.title.rendered);
+  const photo = TEAM_PHOTOS[t.id] ?? fail(`team member ${t.id} has no photo`);
+  if (!existsSync(path.join(assets, "media", photo))) fail(`assets/media/${photo} does not exist`);
+  // The file name starts with the whole first name: "Michaela" is not the photo of Michael.
+  const name = plainName(firstName);
+  const base = plainName(photo.slice("2026_05_".length).replace(/(-e\d+)?\.jpeg$/, ""));
+  if (base !== name && !base.startsWith(`${name}-`)) fail(`team member ${t.id} (${firstName}) is mapped to ${photo}`);
+  return { legacyWpId: t.id, firstName, label: label.key, sortOrder: i, photo, ...(TEAM_CONSENT_RECORDED_AT ? { consentRecordedAt: TEAM_CONSENT_RECORDED_AT } : {}) };
 });
+if (new Set(team.map((t) => t.photo)).size !== team.length) fail("two team members share a photo");
 
 // Redirect table: rows of technical-seo-requirements.md section 2.4, counted by action, checked against the total line.
 const seo = readFileSync(seoFile, "utf8");

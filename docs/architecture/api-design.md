@@ -151,6 +151,10 @@ The same seven routes exist for each type `<type>` in `case-studies`, `posts`, `
 | POST | `/api/admin/<type>/:id/archive` | E | `{ version }` | record with `status: archived` | |
 | DELETE | `/api/admin/<type>/:id` | A | | 204 | 409 still referenced (for example a label with team members) |
 | PUT | `/api/admin/<type>/order` | E | `{ ids: [uuid, ...] }` (the full ordered list of that type, or of one label for team members) | 204, `sort_order` rewritten in one transaction | 400 when the id set differs from the stored set |
+| POST | `/api/admin/<type>/bulk/publish`, `/unpublish`, `/archive` | E | `{ items: [{ id, version }] }`, 1 to 100, each once | `{ results: [{ id, ok, error? }] }` in the order sent; one refused item does not stop the rest | per item, the error of the single action |
+| POST | `/api/admin/<type>/bulk/delete` | A | as above | as above | as above |
+| POST | `/api/admin/<type>/bulk/show-on-home` | E | `{ items, showOnHome }` (case studies, client logos) | as above | as above |
+| POST | `/api/admin/<type>/bulk/confirmed-date` | A | `{ items, date }` (team member consent, client logo permission) | as above | as above |
 
 Type specific rules:
 - `case-studies`: `serviceIds` 1 to 4; `primaryServiceId` must be one of them; `metrics` 0 to 4 per locale; metrics render only when `figuresConfirmedAt` is set.

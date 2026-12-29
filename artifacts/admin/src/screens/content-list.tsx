@@ -3,19 +3,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { Link } from "wouter";
 import { Screen } from "../components/layout";
-import { Alert, Badge, Button, buttonVariants, Input, Label, Select, Spinner, Table, Td, Th } from "../components/ui";
+import { Alert, Badge, Button, buttonVariants, Checkbox, Input, Label, Select, Spinner, Table, Td, Th } from "../components/ui";
 import { api, qs } from "../lib/api";
 import { failureMessage } from "../lib/messages";
 import { formatDateTime } from "../lib/utils";
-import { hasTranslations, LOCALE_NAMES, TYPE_LABELS } from "./content-config";
+import { BulkActions } from "./content-bulk";
+import { hasTranslations, itemTitle, LOCALE_NAMES, TYPE_LABELS } from "./content-config";
 
 export function StatusBadge({ status }: { status: ContentStatus }) {
   if (status === "published") return <Badge variant="success">Published</Badge>;
   if (status === "archived") return <Badge variant="secondary">Archived</Badge>;
   return <Badge variant="warning">Draft</Badge>;
 }
-
-export const itemTitle = (i: Pick<ContentListItem, "title" | "translations">) => i.title || i.translations.en?.title || i.translations.nl?.title || "Untitled";
 
 // Language state per row: published, added but not published, or missing.
 function LanguageCell({ item }: { item: ContentListItem }) {
@@ -32,7 +31,7 @@ function LanguageCell({ item }: { item: ContentListItem }) {
   );
 }
 
-// List of one content type: search, status filter, and ordering with Move up and Move down buttons (no dragging).
+// List of one content type: search, status filter, bulk actions on the chosen rows, and ordering with Move up and Move down buttons (no dragging).
 export function ContentList({ type }: { type: ContentTypeName }) {
   const labels = TYPE_LABELS[type];
   const qc = useQueryClient();
@@ -43,6 +42,12 @@ export function ContentList({ type }: { type: ContentTypeName }) {
   const [status, setStatus] = useState("");
   const [labelId, setLabelId] = useState("");
   const [announce, setAnnounce] = useState("");
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  // Another search or filter shows other rows, so the selection starts again.
+  const filterBy = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setChosen(new Set());
+  };
   const orderable = type !== "posts";
   const key = ["content", type, "list", { q, status, labelId }];
   const list = useQuery({
@@ -61,9 +66,10 @@ export function ContentList({ type }: { type: ContentTypeName }) {
   const saveOrder = useMutation({
     // One order change at a time, in the order they were made.
     scope: { id: `order-${type}` },
+    mutationKey: ["order", type],
     mutationFn: (ids: string[]) => api("PUT", `/admin/${type}/order`, { body: { ids } }),
-    // The list on screen is already in the new order; records reload when opened (their versions moved).
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["content", type, "record"] }),
+    // Moved rows have new versions: reload once after the last move, so a bulk action sends the current ones.
+    onSuccess: () => (qc.isMutating({ mutationKey: ["order", type] }) === 1 ? qc.invalidateQueries({ queryKey: ["content", type] }) : undefined),
     onError: () => qc.invalidateQueries({ queryKey: ["content", type] }),
   });
   const move = (i: number, by: -1 | 1) => {
@@ -72,6 +78,8 @@ export function ContentList({ type }: { type: ContentTypeName }) {
     const next = [...order];
     [next[i], next[j]] = [next[j]!, next[i]!];
     setOrder(next);
+    // A reload still under way would put the previous order back.
+    void qc.cancelQueries({ queryKey: ["content", type, "list"] });
     setAnnounce(`${itemTitle(next[j]!)} moved to position ${j + 1} of ${next.length}.`);
     saveOrder.mutate(next.map((x) => x.id));
     // Keep focus on the same control of the moved row (the other one when it reached the top or bottom).
@@ -79,6 +87,16 @@ export function ContentList({ type }: { type: ContentTypeName }) {
     const [same, other] = by < 0 ? ["up", "down"] : ["down", "up"];
     requestAnimationFrame(() => (document.getElementById(`move-${same}-${id}`) ?? document.getElementById(`move-${other}-${id}`))?.focus());
   };
+
+  const selected = order.filter((i) => chosen.has(i.id));
+  const all = order.length > 0 && selected.length === order.length;
+  const toggle = (id: string, on: boolean) =>
+    setChosen((c) => {
+      const next = new Set(c);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   return (
     <Screen
@@ -92,11 +110,11 @@ export function ContentList({ type }: { type: ContentTypeName }) {
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-1.5">
           <Label htmlFor={searchId}>Search</Label>
-          <Input id={searchId} type="search" value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
+          <Input id={searchId} type="search" value={q} onChange={filterBy(setQ)} className="w-64" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={statusId}>Status</Label>
-          <Select id={statusId} value={status} onChange={(e) => setStatus(e.target.value)} className="w-44">
+          <Select id={statusId} value={status} onChange={filterBy(setStatus)} className="w-44">
             <option value="">All</option>
             <option value="draft">Draft</option>
             <option value="published">Published</option>
@@ -106,7 +124,7 @@ export function ContentList({ type }: { type: ContentTypeName }) {
         {type === "team-members" ? (
           <div className="space-y-1.5">
             <Label htmlFor={labelFilterId}>Label</Label>
-            <Select id={labelFilterId} value={labelId} onChange={(e) => setLabelId(e.target.value)} className="w-56">
+            <Select id={labelFilterId} value={labelId} onChange={filterBy(setLabelId)} className="w-56">
               <option value="">All labels</option>
               {labelList.data?.items.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -130,10 +148,23 @@ export function ContentList({ type }: { type: ContentTypeName }) {
       {saveOrder.isError ? <Alert variant="destructive">{failureMessage(saveOrder.error)} The order was reloaded.</Alert> : null}
       {list.isPending ? <Spinner /> : null}
       {list.isError ? <Alert variant="destructive">{failureMessage(list.error)}</Alert> : null}
+      {list.data ? <BulkActions type={type} selected={selected} busy={saveOrder.isPending} onSelect={(ids) => setChosen(new Set(ids))} /> : null}
       {list.data ? (
         <Table caption={labels.plural}>
           <thead>
             <tr>
+              <Th className="w-10 px-1">
+                <label className="flex h-8 w-8 cursor-pointer items-center justify-center">
+                  <Checkbox
+                    id="select-all"
+                    aria-label="Select all shown"
+                    checked={all}
+                    indeterminate={selected.length > 0 && !all}
+                    disabled={!order.length}
+                    onChange={(e) => setChosen(new Set(e.target.checked ? order.map((i) => i.id) : []))}
+                  />
+                </label>
+              </Th>
               {canOrder ? <Th className="w-16">Position</Th> : null}
               <Th>Title</Th>
               <Th>Status</Th>
@@ -142,9 +173,14 @@ export function ContentList({ type }: { type: ContentTypeName }) {
               {canOrder ? <Th>Order</Th> : null}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="md:[&_:is(a,button,input)]:scroll-mt-24">
             {order.map((item, i) => (
-              <tr key={item.id}>
+              <tr key={item.id} className={chosen.has(item.id) ? "bg-muted/60" : undefined}>
+                <Td className="px-1">
+                  <label className="flex h-8 w-8 cursor-pointer items-center justify-center">
+                    <Checkbox id={`select-${item.id}`} aria-label={`Select: ${itemTitle(item)}`} checked={chosen.has(item.id)} onChange={(e) => toggle(item.id, e.target.checked)} />
+                  </label>
+                </Td>
                 {canOrder ? <Td className="tabular-nums">{i + 1}</Td> : null}
                 <Td>
                   <Link href={`/content/${type}/${item.id}`} className="font-medium">

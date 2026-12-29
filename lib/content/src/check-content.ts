@@ -1,7 +1,8 @@
 // Reads every template's data from the database in both render modes and checks it against the seeded floors.
 // Usage: tsx src/check-content.ts (DATABASE_URL from the environment or the root .env)
-import { closeDb, getDb, loadRootEnv } from "@workspace/db";
+import { closeDb, getDb, loadRootEnv, schema } from "@workspace/db";
 import type { Locale } from "@workspace/i18n";
+import { eq } from "drizzle-orm";
 import type { ConfirmMode } from "./rich-text/render";
 import {
   type ContentContext,
@@ -96,7 +97,11 @@ async function run(mode: ConfirmMode, locale: Locale) {
   const team = await loadTeam(ctx);
   pages.team = team;
   // Members stay drafts until consent is recorded (strategy Q17).
-  expect(team.members.length === 0, `${tag} | team: ${team.members.length} members shown without consent`);
+  const people = await ctx.db.select({ id: schema.teamMembers.id, consent: schema.teamMembers.consentRecordedAt }).from(schema.teamMembers).where(eq(schema.teamMembers.status, "published"));
+  const without = team.members.filter((m) => !people.find((p) => p.id === m.id)?.consent).length;
+  expect(without === 0, `${tag} | team: ${without} members shown without consent`);
+  expect(team.members.length === people.length, `${tag} | team: ${team.members.length} members shown, ${people.length} published`);
+  expect(team.members.every((m) => m.photo?.alt), `${tag} | team: a member shown without a photo or alt text`);
   expect(team.labels.length === 5, `${tag} | team: ${team.labels.length} label chips`);
   expect((await loadTeam(ctx, "nope")).filter.unknown, `${tag} | team: unknown label not flagged`);
 

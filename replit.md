@@ -64,6 +64,7 @@ Published privately on 2026-12-24 in Europe (EU). These points apply to a new ap
 - Leave `SEED_ON_EMPTY` unset on Replit: the seed takes longer than Replit waits for the port. Seed an empty production
   database from the Shell (README, "Run on Replit", step 6).
 - Admin edits are never overwritten by a later seed (rows edited in the admin are kept, redirects are insert-only).
+- `corepack pnpm seed --only team-members` writes the team members and their photos and nothing else (README, step 6).
 - `corepack pnpm check:launch` lists what still blocks launch (placeholders, alt text, missing languages, legal text,
   mail and secrets); `--production` with the live URL adds the crawl checks. It only reads.
 - Contact form notifications go to the addresses in the admin (Settings, Contact form recipients); the `CONTACT_TO`

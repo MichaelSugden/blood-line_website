@@ -10,7 +10,7 @@ import { ApiFailure, api } from "../lib/api";
 import { isAdmin, useMe } from "../lib/auth";
 import { failureMessage, mapFieldErrors } from "../lib/messages";
 import { formatDateTime } from "../lib/utils";
-import { emptyRecord, emptyTranslation, FIELDS, hasTranslations, LOCALE_NAMES, missingFields, perLocale, publicPath, TYPE_LABELS } from "./content-config";
+import { emptyRecord, emptyTranslation, errorLabel, FIELDS, hasTranslations, LOCALE_NAMES, missingFields, perLocale, publicPath, TYPE_LABELS } from "./content-config";
 import { StatusBadge } from "./content-list";
 
 type Draft = Record<string, unknown> & { translations?: Partial<Record<AdminLocale, Record<string, unknown>>> };
@@ -38,18 +38,6 @@ function recordTitle(type: ContentTypeName, rec: Draft): string {
   const pick = (...v: unknown[]) => v.find((x) => typeof x === "string" && x.trim()) as string | undefined;
   if (type === "team-members") return [rec.firstName, rec.lastName].filter(Boolean).join(" ") || "Untitled";
   return pick(rec.name, en.title, en.name, en.city, rec.clientName) ?? "Untitled";
-}
-
-function errorLabel(type: ContentTypeName, key: string): string {
-  const parts = key.split(".");
-  if (parts[0] === "translations" && parts[1]) return LOCALE_NAMES[parts[1] as AdminLocale] ?? key;
-  if (parts[0] === "en" || parts[0] === "nl") {
-    const locale = LOCALE_NAMES[parts[0]];
-    if (parts.length === 1) return locale;
-    const f = FIELDS[type].tr.find((x) => x.name === parts[1]);
-    return `${locale}, ${f?.label ?? parts[1]}`;
-  }
-  return FIELDS[type].parent.find((x) => x.name === parts[0])?.label ?? key;
 }
 
 export function ContentEdit({ type, id }: { type: ContentTypeName; id: string | null }) {
